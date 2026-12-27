@@ -17,7 +17,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   render:
@@ -50,9 +50,9 @@ jobs:
           mkdir -p out
           npx remotion render "$COMPOSITION" "out/$OUTPUT_NAME" --codec=h264 --concurrency=2
 
-      - name: Upload rendered video artifact
-        uses: actions/upload-artifact@v4
+      - name: Publish MP4 to GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: rendered-video-${{ github.run_number }}
-          path: out/*.mp4
-          retention-days: 14
+          tag_name: render-${{ github.run_number }}
+          name: Render #${{ github.run_number }}
+          files: out/${{ inputs.output_name || 'video.mp4' }}
