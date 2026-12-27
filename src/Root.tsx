@@ -27,21 +27,30 @@ export const RemotionRoot: React.FC = () => {
     <>
       <Composition
         id="MainVideo"
+        component={VerticalVideo}
+        durationInFrames={3120}
+        fps={30}
+        width={1080}
+        height={1920}
+        defaultProps={defaultVerticalProps}
+      />
+      <Composition
+        id="VerticalShort"
+        component={VerticalVideo}
+        durationInFrames={3120}
+        fps={30}
+        width={1080}
+        height={1920}
+        defaultProps={defaultVerticalProps}
+      />
+      <Composition
+        id="LandscapeDemo"
         component={MainVideo}
         durationInFrames={180}
         fps={30}
         width={1920}
         height={1080}
         defaultProps={defaultMainProps}
-      />
-      <Composition
-        id="VerticalShort"
-        component={VerticalVideo}
-        durationInFrames={3600}
-        fps={30}
-        width={1080}
-        height={1920}
-        defaultProps={defaultVerticalProps}
       />
       <Composition
         id="TitleIntro"

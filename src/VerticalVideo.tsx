@@ -65,6 +65,34 @@ const Pill: React.FC<{ text: string; accent?: string }> = ({
   </div>
 );
 
+const ProgressBar: React.FC = () => {
+  const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const pct = (frame / durationInFrames) * 100;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        bottom: 48,
+        left: 72,
+        right: 72,
+        height: 8,
+        borderRadius: 999,
+        background: 'rgba(148, 163, 184, 0.25)',
+        overflow: 'hidden',
+      }}
+    >
+      <div
+        style={{
+          width: `${pct}%`,
+          height: '100%',
+          background: 'linear-gradient(90deg, #38bdf8, #a78bfa, #4ade80)',
+        }}
+      />
+    </div>
+  );
+};
+
 const Scene1Hook: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -75,7 +103,7 @@ const Scene1Hook: React.FC = () => {
   });
 
   return (
-    <SceneFade duration={360}>
+    <SceneFade duration={330}>
       <div style={{ marginBottom: 42 }}>
         <Pill text="9:16 • NO HEAVY EDITOR" accent="#a78bfa" />
       </div>
@@ -146,7 +174,7 @@ const Scene2Concept: React.FC = () => {
   ];
 
   return (
-    <SceneFade duration={480}>
+    <SceneFade duration={420}>
       <div
         style={{
           fontSize: 58,
@@ -208,10 +236,10 @@ const Scene3Repo: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const card = spring({ frame: frame - 15, fps, config: { damping: 15, stiffness: 120 } });
-  const files = ['package.json', 'remotion.config.ts', 'src/Root.tsx', 'src/MainVideo.tsx'];
+  const files = ['package.json', 'remotion.config.ts', 'src/Root.tsx', 'src/VerticalVideo.tsx'];
 
   return (
-    <SceneFade duration={540}>
+    <SceneFade duration={450}>
       <div style={{ marginBottom: 34 }}>
         <Pill text="LANGKAH 1" accent="#38bdf8" />
       </div>
@@ -309,7 +337,7 @@ const Scene4Templates: React.FC = () => {
   ];
 
   return (
-    <SceneFade duration={600}>
+    <SceneFade duration={510}>
       <div style={{ marginBottom: 24 }}>
         <Pill text="LANGKAH 2" accent="#818cf8" />
       </div>
@@ -385,7 +413,7 @@ const Scene5StarTrigger: React.FC = () => {
   const pulse = 1 + Math.sin(frame / 10) * 0.04;
 
   return (
-    <SceneFade duration={600}>
+    <SceneFade duration={480}>
       <div style={{ marginBottom: 32 }}>
         <Pill text="LANGKAH 3" accent="#facc15" />
       </div>
@@ -449,7 +477,7 @@ const Scene6Release: React.FC = () => {
   });
 
   return (
-    <SceneFade duration={540}>
+    <SceneFade duration={480}>
       <div style={{ marginBottom: 32 }}>
         <Pill text="LANGKAH 4" accent="#22c55e" />
       </div>
@@ -506,7 +534,7 @@ const Scene7Outro: React.FC = () => {
   const ctaPop = spring({ frame: frame - 30, fps, config: { damping: 12, stiffness: 120 } });
 
   return (
-    <SceneFade duration={480}>
+    <SceneFade duration={450}>
       <div
         style={{
           fontSize: 64,
@@ -562,27 +590,29 @@ export const VerticalVideo: React.FC<VerticalVideoProps> = ({
     >
       {useAudio ? <Audio src={staticFile(audioFileName)} /> : null}
 
-      <Sequence from={0} durationInFrames={360}>
+      <Sequence from={0} durationInFrames={330}>
         <Scene1Hook />
       </Sequence>
-      <Sequence from={360} durationInFrames={480}>
+      <Sequence from={330} durationInFrames={420}>
         <Scene2Concept />
       </Sequence>
-      <Sequence from={840} durationInFrames={540}>
+      <Sequence from={750} durationInFrames={450}>
         <Scene3Repo />
       </Sequence>
-      <Sequence from={1380} durationInFrames={600}>
+      <Sequence from={1200} durationInFrames={510}>
         <Scene4Templates />
       </Sequence>
-      <Sequence from={1980} durationInFrames={600}>
+      <Sequence from={1710} durationInFrames={480}>
         <Scene5StarTrigger />
       </Sequence>
-      <Sequence from={2580} durationInFrames={540}>
+      <Sequence from={2190} durationInFrames={480}>
         <Scene6Release />
       </Sequence>
-      <Sequence from={3120} durationInFrames={480}>
+      <Sequence from={2670} durationInFrames={450}>
         <Scene7Outro />
       </Sequence>
+
+      <ProgressBar />
     </AbsoluteFill>
   );
 };
