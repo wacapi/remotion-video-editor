@@ -18,7 +18,7 @@ const defaultMainProps: MainVideoProps = {
 };
 
 const defaultVerticalProps: VerticalVideoProps = {
-  useAudio: false,
+  useAudio: true,
   audioFileName: 'voiceover.wav',
 };
 
