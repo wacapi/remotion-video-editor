@@ -1,0 +1,30 @@
+{
+  "name": "remotion-video-editor",
+  "version": "1.0.0",
+  "description": "Remotion video editor starter with reactvideoeditor/remotion-templates integration and GitHub Actions render-on-star workflow.",
+  "private": true,
+  "scripts": {
+    "dev": "remotion studio",
+    "studio": "remotion studio",
+    "build": "remotion bundle",
+    "render": "remotion render MainVideo out/video.mp4",
+    "render:preview": "remotion render MainVideo out/preview.mp4 --scale=0.5",
+    "sync-templates": "node scripts/sync-rve-templates.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.551",
+    "@remotion/player": "4.0.551",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.551"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.1",
+    "@types/react-dom": "18.3.1",
+    "typescript": "5.7.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
