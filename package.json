@@ -1,16 +1,18 @@
 {
   "name": "remotion-video-editor",
   "version": "1.0.0",
-  "description": "Remotion video editor starter with reactvideoeditor/remotion-templates integration and GitHub Actions render-on-star workflow.",
+  "description": "Remotion video editor starter with Dropbox footage auto-fetch, TikTok motion effects, and GitHub Actions render-on-star workflow.",
   "private": true,
   "scripts": {
     "dev": "remotion studio",
     "studio": "remotion studio",
     "build": "remotion bundle",
-    "render": "remotion render MainVideo out/video.mp4",
-    "render:preview": "remotion render MainVideo out/preview.mp4 --scale=0.5",
+    "render": "node scripts/fetch-footage.mjs && remotion render MainVideo out/video.mp4",
+    "render:preview": "node scripts/fetch-footage.mjs && remotion render MainVideo out/preview.mp4 --scale=0.5",
+    "fetch-footage": "node scripts/fetch-footage.mjs",
     "sync-templates": "node scripts/sync-rve-templates.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "postinstall": "node scripts/fetch-footage.mjs --ci-only"
   },
   "dependencies": {
     "@remotion/cli": "4.0.551",
