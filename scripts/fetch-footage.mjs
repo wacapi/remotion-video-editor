@@ -16,6 +16,8 @@ const EXPECTED_FILES = [
   '20261227_211948.mp4',
 ];
 
+const MEDIA_EXTS = new Set(['.mp4', '.jpg', '.jpeg', '.png']);
+
 const ciOnly = process.argv.includes('--ci-only');
 if (ciOnly && process.env.CI !== 'true') {
   process.exit(0);
@@ -41,10 +43,18 @@ if (!allPresent) {
     stdio: 'inherit',
   });
 
-  console.log('Extracting MP4 and image files to public/footage/...');
-  execFileSync('unzip', ['-jo', zipPath, '*.mp4', '*.jpg', '*.jpeg', '*.png', '-d', outDir], {
+  console.log('Extracting media files to public/footage/...');
+  execFileSync('unzip', ['-jo', zipPath, '-d', outDir], {
     stdio: 'inherit',
   });
+
+  // Remove any non-media files that may have been inside the ZIP
+  for (const file of fs.readdirSync(outDir)) {
+    const ext = path.extname(file).toLowerCase();
+    if (!MEDIA_EXTS.has(ext)) {
+      fs.unlinkSync(path.join(outDir, file));
+    }
+  }
 
   if (fs.existsSync(zipPath)) {
     fs.unlinkSync(zipPath);
