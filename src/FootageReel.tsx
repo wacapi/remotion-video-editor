@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   AbsoluteFill,
+  Img,
   OffthreadVideo,
   Sequence,
   interpolate,
@@ -18,6 +19,20 @@ const FONT =
   'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, monospace';
 
+type PipMode =
+  | 'full'
+  | 'top-right'
+  | 'top-left'
+  | 'bottom-right'
+  | 'bottom-left'
+  | 'bottom-center';
+
+interface PipKeyframe {
+  startFrame: number;
+  mode: PipMode;
+  accent?: string;
+}
+
 interface CaptionCue {
   startSec: number;
   endSec: number;
@@ -26,36 +41,160 @@ interface CaptionCue {
   accent?: string;
 }
 
-// ---------- SHARED UI ----------
+const PIP_RECTS: Record<
+  PipMode,
+  { left: number; top: number; width: number; height: number; radius: number }
+> = {
+  full: { left: 0, top: 0, width: 1080, height: 1920, radius: 0 },
+  'top-right': { left: 734, top: 104, width: 290, height: 290, radius: 40 },
+  'top-left': { left: 56, top: 104, width: 290, height: 290, radius: 40 },
+  'bottom-right': {
+    left: 734,
+    top: 1090,
+    width: 290,
+    height: 290,
+    radius: 40,
+  },
+  'bottom-left': {
+    left: 56,
+    top: 1090,
+    width: 290,
+    height: 290,
+    radius: 40,
+  },
+  'bottom-center': {
+    left: 385,
+    top: 1080,
+    width: 310,
+    height: 310,
+    radius: 44,
+  },
+};
 
-const TopProgressBar: React.FC = () => {
+// Background dark tech canvas visible whenever speaker video shrinks into PiP box
+const CanvasBackground: React.FC<{ accent?: string }> = ({
+  accent = '#38bdf8',
+}) => (
+  <AbsoluteFill
+    style={{
+      background: `radial-gradient(circle at 50% 34%, ${accent}2a 0%, #090e21 55%, #020617 100%)`,
+      zIndex: 0,
+    }}
+  >
+    <AbsoluteFill
+      style={{
+        backgroundImage:
+          'linear-gradient(rgba(148,163,184,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.07) 1px, transparent 1px)',
+        backgroundSize: '64px 64px',
+      }}
+    />
+  </AbsoluteFill>
+);
+
+// Speaker video smoothly transitions between full-screen A-roll and rounded-square PiP box
+const SpeakerVideoLayer: React.FC<{
+  file: string;
+  durationInFrames: number;
+  keyframes: PipKeyframe[];
+  mute?: boolean;
+}> = ({ file, durationInFrames, keyframes, mute = false }) => {
   const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
+  const { fps } = useVideoConfig();
+
+  // Determine current and previous keyframe for smooth spring morphing
+  let currIdx = 0;
+  for (let i = 0; i < keyframes.length; i++) {
+    if (frame >= keyframes[i].startFrame) currIdx = i;
+  }
+  const curr = keyframes[currIdx];
+  const prev = keyframes[Math.max(0, currIdx - 1)];
+
+  const progress =
+    currIdx === 0
+      ? 1
+      : spring({
+          frame: frame - curr.startFrame,
+          fps,
+          config: { damping: 16, stiffness: 150, mass: 0.9 },
+        });
+
+  const fromR = PIP_RECTS[prev.mode];
+  const toR = PIP_RECTS[curr.mode];
+
+  const left = interpolate(progress, [0, 1], [fromR.left, toR.left]);
+  const top = interpolate(progress, [0, 1], [fromR.top, toR.top]);
+  const width = interpolate(progress, [0, 1], [fromR.width, toR.width]);
+  const height = interpolate(progress, [0, 1], [fromR.height, toR.height]);
+  const radius = interpolate(progress, [0, 1], [fromR.radius, toR.radius]);
+
+  const isFullNow = curr.mode === 'full';
+  const wasFull = prev.mode === 'full';
+  const borderOpacity = isFullNow
+    ? interpolate(progress, [0, 1], [wasFull ? 0 : 1, 0])
+    : interpolate(progress, [0, 1], [wasFull ? 0 : 1, 1]);
+
+  const accent = curr.accent ?? '#38bdf8';
+
+  const subtleZoom = interpolate(frame, [0, durationInFrames], [1.0, 1.06], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
   return (
     <div
       style={{
         position: 'absolute',
-        top: 52,
-        left: 44,
-        right: 44,
-        height: 8,
-        borderRadius: 999,
-        background: 'rgba(255, 255, 255, 0.25)',
+        left,
+        top,
+        width,
+        height,
+        borderRadius: radius,
         overflow: 'hidden',
-        zIndex: 40,
+        zIndex: isFullNow && progress > 0.5 ? 2 : 26,
+        border:
+          borderOpacity > 0.02 ? `5px solid ${accent}` : '0px solid transparent',
+        boxShadow:
+          borderOpacity > 0.02
+            ? `0 24px 60px rgba(0,0,0,0.65), 0 0 36px ${accent}44`
+            : 'none',
+        backgroundColor: '#020617',
       }}
     >
       <div
         style={{
-          width: `${(frame / durationInFrames) * 100}%`,
+          width: '100%',
           height: '100%',
-          background: 'linear-gradient(90deg, #38bdf8, #a78bfa, #facc15)',
+          transform: `scale(${isFullNow ? subtleZoom : 1.02})`,
         }}
-      />
+      >
+        <OffthreadVideo
+          src={staticFile(`footage/${file}`)}
+          muted={mute}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            objectPosition: 'center 25%',
+          }}
+        />
+      </div>
+      {/* Subtle readability gradient only while full-screen */}
+      {isFullNow ? (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background:
+              'linear-gradient(180deg, rgba(2,6,23,0.42) 0%, transparent 25%, transparent 65%, rgba(2,6,23,0.78) 100%)',
+            pointerEvents: 'none',
+          }}
+        />
+      ) : null}
     </div>
   );
 };
 
+// Kinetic TikTok caption bar positioned cleanly in the bottom safe zone
 const CaptionOverlay: React.FC<{ cues: CaptionCue[] }> = ({ cues }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -81,7 +220,7 @@ const CaptionOverlay: React.FC<{ cues: CaptionCue[] }> = ({ cues }) => {
         position: 'absolute',
         left: 52,
         right: 52,
-        bottom: 220,
+        bottom: 200,
         display: 'flex',
         justifyContent: 'center',
         pointerEvents: 'none',
@@ -93,7 +232,7 @@ const CaptionOverlay: React.FC<{ cues: CaptionCue[] }> = ({ cues }) => {
           maxWidth: 940,
           padding: '22px 34px',
           borderRadius: 24,
-          background: 'rgba(2, 6, 23, 0.86)',
+          background: 'rgba(2, 6, 23, 0.88)',
           border: `2px solid ${accent}99`,
           boxShadow: '0 20px 50px rgba(0,0,0,0.55)',
           color: '#f8fafc',
@@ -119,48 +258,6 @@ const CaptionOverlay: React.FC<{ cues: CaptionCue[] }> = ({ cues }) => {
   );
 };
 
-const CutawayShell: React.FC<{
-  accent?: string;
-  children: React.ReactNode;
-}> = ({ accent = '#38bdf8', children }) => {
-  const frame = useCurrentFrame();
-  const flash = interpolate(frame, [0, 6], [0.35, 0], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
-  return (
-    <AbsoluteFill
-      style={{
-        background: `radial-gradient(circle at 50% 35%, ${accent}28 0%, #090d1f 55%, #020617 100%)`,
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: '120px 64px 360px 64px',
-        fontFamily: FONT,
-        color: '#f8fafc',
-        zIndex: 20,
-      }}
-    >
-      {/* Subtle tech grid */}
-      <AbsoluteFill
-        style={{
-          backgroundImage:
-            'linear-gradient(rgba(148,163,184,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.06) 1px, transparent 1px)',
-          backgroundSize: '64px 64px',
-          pointerEvents: 'none',
-        }}
-      />
-      {children}
-      <AbsoluteFill
-        style={{
-          backgroundColor: '#ffffff',
-          opacity: flash,
-          pointerEvents: 'none',
-        }}
-      />
-    </AbsoluteFill>
-  );
-};
-
 const TopBadge: React.FC<{ text: string; color?: string }> = ({
   text,
   color = '#38bdf8',
@@ -172,7 +269,7 @@ const TopBadge: React.FC<{ text: string; color?: string }> = ({
     <div
       style={{
         position: 'absolute',
-        top: 118,
+        top: 108,
         left: 0,
         right: 0,
         display: 'flex',
@@ -180,7 +277,7 @@ const TopBadge: React.FC<{ text: string; color?: string }> = ({
         zIndex: 30,
         pointerEvents: 'none',
         opacity: pop,
-        transform: `translateY(${interpolate(pop, [0, 1], [-24, 0])}px)`,
+        transform: `translateY(${interpolate(pop, [0, 1], [-22, 0])}px)`,
       }}
     >
       <div
@@ -202,10 +299,35 @@ const TopBadge: React.FC<{ text: string; color?: string }> = ({
   );
 };
 
-// ---------- CUTAWAY SCENES (CUSTOM ANIMATED SVG) ----------
+// Hero stage container for motion graphics above/beside the PiP speaker box
+const MotionStage: React.FC<{
+  top?: number;
+  bottom?: number;
+  children: React.ReactNode;
+}> = ({ top = 120, bottom = 520, children }) => (
+  <div
+    style={{
+      position: 'absolute',
+      top,
+      bottom,
+      left: 56,
+      right: 56,
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'center',
+      alignItems: 'center',
+      zIndex: 12,
+      fontFamily: FONT,
+      color: '#f8fafc',
+    }}
+  >
+    {children}
+  </div>
+);
 
-// Clip 1 Beat 2 (2.8–5.6s): No After Effects
-const NoAfterEffectsCutaway: React.FC = () => {
+// ---------- MOTION GRAPHIC SCENES ----------
+
+const NoAfterEffectsScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const pop = spring({ frame, fps, config: { damping: 12, stiffness: 140 } });
@@ -215,57 +337,56 @@ const NoAfterEffectsCutaway: React.FC = () => {
   });
 
   return (
-    <CutawayShell accent="#ef4444">
+    <MotionStage top={160} bottom={560}>
       <div
         style={{
           position: 'relative',
-          width: 280,
-          height: 280,
-          borderRadius: 56,
+          width: 300,
+          height: 300,
+          borderRadius: 60,
           background: 'linear-gradient(135deg, #1e1b4b, #312e81)',
           border: '6px solid #818cf8',
           display: 'flex',
           justifyContent: 'center',
           alignItems: 'center',
-          transform: `scale(${interpolate(pop, [0, 1], [0.7, 1])})`,
-          boxShadow: '0 30px 90px rgba(99,102,241,0.4)',
+          transform: `scale(${interpolate(pop, [0, 1], [0.72, 1])})`,
+          boxShadow: '0 30px 90px rgba(99,102,241,0.45)',
         }}
       >
-        <div style={{ fontSize: 132, fontWeight: 900, color: '#c7d2fe' }}>
+        <div style={{ fontSize: 138, fontWeight: 900, color: '#c7d2fe' }}>
           Ae
         </div>
-        {/* Animated Red Slash */}
         <svg
-          width="320"
-          height="320"
-          viewBox="0 0 320 320"
+          width="340"
+          height="340"
+          viewBox="0 0 340 340"
           style={{ position: 'absolute' }}
         >
           <line
-            x1="28"
-            y1="28"
-            x2={28 + 264 * slashProgress}
-            y2={28 + 264 * slashProgress}
+            x1="32"
+            y1="32"
+            x2={32 + 276 * slashProgress}
+            y2={32 + 276 * slashProgress}
             stroke="#ef4444"
             strokeWidth="22"
             strokeLinecap="round"
           />
           <circle
-            cx="160"
-            cy="160"
-            r="140"
+            cx="170"
+            cy="170"
+            r="148"
             fill="none"
             stroke="#ef4444"
             strokeWidth="16"
-            strokeDasharray={880}
-            strokeDashoffset={880 * (1 - slashProgress)}
+            strokeDasharray={930}
+            strokeDashoffset={930 * (1 - slashProgress)}
           />
         </svg>
       </div>
       <div
         style={{
-          marginTop: 56,
-          fontSize: 54,
+          marginTop: 52,
+          fontSize: 56,
           fontWeight: 900,
           color: '#f87171',
           letterSpacing: '0.02em',
@@ -274,12 +395,11 @@ const NoAfterEffectsCutaway: React.FC = () => {
       >
         NO AFTER EFFECTS
       </div>
-    </CutawayShell>
+    </MotionStage>
   );
 };
 
-// Clip 1 Beat 3 (5.6–10.7s): Hot Laptop -> Cool Cloud
-const NoOverheatCutaway: React.FC = () => {
+const NoOverheatScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const isCloudPhase = frame > 72;
@@ -291,7 +411,7 @@ const NoOverheatCutaway: React.FC = () => {
   });
 
   return (
-    <CutawayShell accent={isCloudPhase ? '#38bdf8' : '#f97316'}>
+    <MotionStage top={160} bottom={560}>
       {!isCloudPhase ? (
         <div
           style={{
@@ -301,7 +421,7 @@ const NoOverheatCutaway: React.FC = () => {
             transform: `translateX(${shake}px)`,
           }}
         >
-          <svg width="320" height="240" viewBox="0 0 320 240">
+          <svg width="340" height="250" viewBox="0 0 320 240">
             <rect
               x="44"
               y="26"
@@ -336,7 +456,7 @@ const NoOverheatCutaway: React.FC = () => {
           <div
             style={{
               marginTop: 42,
-              fontSize: 48,
+              fontSize: 50,
               fontWeight: 900,
               color: '#fb923c',
               textAlign: 'center',
@@ -354,7 +474,7 @@ const NoOverheatCutaway: React.FC = () => {
             transform: `scale(${interpolate(switchPop, [0, 1], [0.72, 1])})`,
           }}
         >
-          <svg width="320" height="220" viewBox="0 0 320 220">
+          <svg width="340" height="230" viewBox="0 0 320 220">
             <path
               d="M90 170 H238 A48 48 0 0 0 244 74 A68 68 0 0 0 118 56 A52 52 0 0 0 90 170 Z"
               fill="#0c4a6e"
@@ -373,7 +493,7 @@ const NoOverheatCutaway: React.FC = () => {
           <div
             style={{
               marginTop: 40,
-              fontSize: 48,
+              fontSize: 50,
               fontWeight: 900,
               color: '#38bdf8',
               textAlign: 'center',
@@ -383,20 +503,26 @@ const NoOverheatCutaway: React.FC = () => {
           </div>
         </div>
       )}
-    </CutawayShell>
+    </MotionStage>
   );
 };
 
-// Clip 2 Beat 2 (17.7–21.4s): Gemini <-> GitHub MCP
-const GeminiMcpCutaway: React.FC = () => {
+const GeminiMcpScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const pop = spring({ frame, fps, config: { damping: 14, stiffness: 120 } });
   const dotX = interpolate(frame % 45, [0, 44], [0, 1]);
 
   return (
-    <CutawayShell accent="#38bdf8">
-      <div style={{ fontSize: 30, color: '#38bdf8', fontWeight: 800, marginBottom: 42 }}>
+    <MotionStage top={160} bottom={560}>
+      <div
+        style={{
+          fontSize: 30,
+          color: '#38bdf8',
+          fontWeight: 800,
+          marginBottom: 42,
+        }}
+      >
         ALAT 01 / 03
       </div>
       <div
@@ -408,10 +534,9 @@ const GeminiMcpCutaway: React.FC = () => {
           transform: `scale(${interpolate(pop, [0, 1], [0.85, 1])})`,
         }}
       >
-        {/* Gemini Node */}
         <div
           style={{
-            width: 260,
+            width: 270,
             padding: '38px 20px',
             borderRadius: 32,
             background: 'rgba(15, 23, 42, 0.92)',
@@ -419,7 +544,7 @@ const GeminiMcpCutaway: React.FC = () => {
             textAlign: 'center',
           }}
         >
-          <svg width="84" height="84" viewBox="0 0 100 100">
+          <svg width="88" height="88" viewBox="0 0 100 100">
             <path
               d="M50 8 C54 34, 66 46, 92 50 C66 54, 54 66, 50 92 C46 66, 34 54, 8 50 C34 46, 46 34, 50 8 Z"
               fill="#38bdf8"
@@ -430,7 +555,6 @@ const GeminiMcpCutaway: React.FC = () => {
           </div>
         </div>
 
-        {/* Animated Connection Line */}
         <svg width="110" height="40" viewBox="0 0 110 40">
           <line
             x1="4"
@@ -444,10 +568,9 @@ const GeminiMcpCutaway: React.FC = () => {
           <circle cx={10 + 90 * dotX} cy="20" r="10" fill="#facc15" />
         </svg>
 
-        {/* GitHub MCP Node */}
         <div
           style={{
-            width: 260,
+            width: 270,
             padding: '38px 20px',
             borderRadius: 32,
             background: 'rgba(15, 23, 42, 0.92)',
@@ -455,7 +578,7 @@ const GeminiMcpCutaway: React.FC = () => {
             textAlign: 'center',
           }}
         >
-          <svg width="84" height="84" viewBox="0 0 100 100">
+          <svg width="88" height="88" viewBox="0 0 100 100">
             <rect
               x="16"
               y="16"
@@ -473,26 +596,39 @@ const GeminiMcpCutaway: React.FC = () => {
           </div>
         </div>
       </div>
-      <div style={{ marginTop: 48, fontSize: 34, color: '#cbd5e1', fontWeight: 600 }}>
+      <div
+        style={{
+          marginTop: 44,
+          fontSize: 34,
+          color: '#cbd5e1',
+          fontWeight: 600,
+        }}
+      >
         Asisten AI langsung tulis & push kode
       </div>
-    </CutawayShell>
+    </MotionStage>
   );
 };
 
-// Clip 2 Beat 3 (21.4–24.9s): Remotion Timeline Mockup
-const RemotionTimelineCutaway: React.FC = () => {
+const RemotionTimelineScene: React.FC = () => {
   const frame = useCurrentFrame();
   const playhead = interpolate(frame, [0, 100], [40, 680], {
     extrapolateRight: 'clamp',
   });
 
   return (
-    <CutawayShell accent="#818cf8">
-      <div style={{ fontSize: 30, color: '#a5b4fc', fontWeight: 800, marginBottom: 34 }}>
+    <MotionStage top={160} bottom={560}>
+      <div
+        style={{
+          fontSize: 30,
+          color: '#a5b4fc',
+          fontWeight: 800,
+          marginBottom: 28,
+        }}
+      >
         ALAT 02 / 03
       </div>
-      <div style={{ fontSize: 64, fontWeight: 900, marginBottom: 44 }}>
+      <div style={{ fontSize: 66, fontWeight: 900, marginBottom: 42 }}>
         Remotion
       </div>
       <div
@@ -512,7 +648,14 @@ const RemotionTimelineCutaway: React.FC = () => {
           { label: 'AUDIO', w: '88%', color: '#4ade80', left: '4%' },
         ].map((track) => (
           <div key={track.label} style={{ marginBottom: 22 }}>
-            <div style={{ fontSize: 20, color: '#94a3b8', marginBottom: 8, fontFamily: MONO }}>
+            <div
+              style={{
+                fontSize: 20,
+                color: '#94a3b8',
+                marginBottom: 8,
+                fontFamily: MONO,
+              }}
+            >
               {track.label}
             </div>
             <div
@@ -539,7 +682,6 @@ const RemotionTimelineCutaway: React.FC = () => {
             </div>
           </div>
         ))}
-        {/* Moving playhead */}
         <div
           style={{
             position: 'absolute',
@@ -552,22 +694,35 @@ const RemotionTimelineCutaway: React.FC = () => {
           }}
         />
       </div>
-      <div style={{ marginTop: 40, fontSize: 32, color: '#cbd5e1', fontFamily: MONO }}>
+      <div
+        style={{
+          marginTop: 38,
+          fontSize: 32,
+          color: '#cbd5e1',
+          fontFamily: MONO,
+        }}
+      >
         React + TypeScript → MP4
       </div>
-    </CutawayShell>
+    </MotionStage>
   );
 };
 
-// Clip 2 Beat 4 (24.9–29.6s): GitHub Actions Cloud Rendering
-const CloudActionsCutaway: React.FC = () => {
+const CloudActionsScene: React.FC = () => {
   const frame = useCurrentFrame();
   const angle = frame * 4;
   const done = frame > 90;
 
   return (
-    <CutawayShell accent="#4ade80">
-      <div style={{ fontSize: 30, color: '#4ade80', fontWeight: 800, marginBottom: 34 }}>
+    <MotionStage top={160} bottom={560}>
+      <div
+        style={{
+          fontSize: 30,
+          color: '#4ade80',
+          fontWeight: 800,
+          marginBottom: 30,
+        }}
+      >
         ALAT 03 / 03
       </div>
       <svg width="260" height="260" viewBox="0 0 260 260">
@@ -592,11 +747,16 @@ const CloudActionsCutaway: React.FC = () => {
               transform={`rotate(${i * 45})`}
             />
           ))}
-          <circle r="44" fill="#0f172a" stroke={done ? '#4ade80' : '#38bdf8'} strokeWidth="10" />
+          <circle
+            r="44"
+            fill="#0f172a"
+            stroke={done ? '#4ade80' : '#38bdf8'}
+            strokeWidth="10"
+          />
           <circle r="16" fill={done ? '#4ade80' : '#38bdf8'} />
         </g>
       </svg>
-      <div style={{ fontSize: 56, fontWeight: 900, marginTop: 40 }}>
+      <div style={{ fontSize: 56, fontWeight: 900, marginTop: 36 }}>
         GitHub Actions
       </div>
       <div
@@ -613,51 +773,65 @@ const CloudActionsCutaway: React.FC = () => {
       >
         {done ? '✓ Render Selesai di Cloud' : '⟳ Rendering ubuntu-latest...'}
       </div>
-    </CutawayShell>
+    </MotionStage>
   );
 };
 
-// Clip 3 Beat 1 (29.6–33.8s): Split Prompt Overlay (keeps face below!)
-const SplitPromptOverlay: React.FC = () => {
+// Clip 3 Beat 1: Showcase user's uploaded Dropbox screenshot image in a sleek phone mockup!
+const ScreenshotPromptScene: React.FC = () => {
   const frame = useCurrentFrame();
-  const prompt = 'Buatkan repo Remotion + workflow render otomatis...';
-  const chars = Math.min(prompt.length, Math.floor(frame * 0.9));
+  const { fps } = useVideoConfig();
+  const pop = spring({ frame, fps, config: { damping: 14, stiffness: 120 } });
+  const zoom = interpolate(frame, [0, 126], [1.0, 1.05], {
+    extrapolateRight: 'clamp',
+  });
 
   return (
-    <div
-      style={{
-        position: 'absolute',
-        top: 120,
-        left: 52,
-        right: 52,
-        zIndex: 25,
-        pointerEvents: 'none',
-      }}
-    >
+    <MotionStage top={100} bottom={520}>
       <div
         style={{
-          padding: '30px 36px',
-          borderRadius: 28,
+          marginBottom: 24,
+          padding: '12px 28px',
+          borderRadius: 999,
           background: 'rgba(15, 23, 42, 0.92)',
           border: '2px solid #38bdf8',
-          boxShadow: '0 22px 60px rgba(0,0,0,0.55)',
-          fontFamily: FONT,
+          fontSize: 28,
+          fontWeight: 800,
+          color: '#38bdf8',
         }}
       >
-        <div style={{ fontSize: 24, fontWeight: 800, color: '#38bdf8', marginBottom: 14 }}>
-          LANGKAH 1 • PROMPT KE GEMINI
-        </div>
-        <div style={{ fontSize: 36, fontWeight: 700, color: '#f8fafc', lineHeight: 1.35 }}>
-          {prompt.slice(0, chars)}
-          <span style={{ color: '#facc15' }}>{frame % 16 < 8 ? '|' : ''}</span>
-        </div>
+        LANGKAH 1 • PROMPT KE GEMINI
       </div>
-    </div>
+
+      <div
+        style={{
+          width: 600,
+          height: 1020,
+          borderRadius: 42,
+          overflow: 'hidden',
+          border: '6px solid #38bdf8',
+          boxShadow: '0 30px 90px rgba(56,189,248,0.28)',
+          backgroundColor: '#0f172a',
+          transform: `scale(${interpolate(pop, [0, 1], [0.86, 1])})`,
+        }}
+      >
+        <Img
+          src={staticFile('footage/Screenshot_20261227_212923_Google.jpg')}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            objectPosition: 'top center',
+            transform: `scale(${zoom})`,
+          }}
+        />
+      </div>
+    </MotionStage>
   );
 };
 
-// Clip 3 Beat 2 (33.8–40.8s): GitHub Repo Mockup
-const RepoMockupCutaway: React.FC = () => {
+// Clip 3 Beat 2: GitHub Repo Mockup (speaker PiP docks top-right!)
+const RepoMockupScene: React.FC = () => {
   const frame = useCurrentFrame();
   const files = [
     'package.json',
@@ -667,15 +841,15 @@ const RepoMockupCutaway: React.FC = () => {
   ];
 
   return (
-    <CutawayShell accent="#22c55e">
+    <MotionStage top={430} bottom={420}>
       <div
         style={{
-          width: 860,
+          width: 900,
           padding: 46,
           borderRadius: 30,
           background: '#0f172a',
           border: '2px solid #22c55e',
-          boxShadow: '0 26px 80px rgba(34,197,94,0.2)',
+          boxShadow: '0 26px 80px rgba(34,197,94,0.22)',
         }}
       >
         <div
@@ -687,7 +861,7 @@ const RepoMockupCutaway: React.FC = () => {
           }}
         >
           <div style={{ fontSize: 34, fontWeight: 900, color: '#38bdf8' }}>
-            wacapi/remotion-video-editor
+            Remotion Repository
           </div>
           <div
             style={{
@@ -728,12 +902,12 @@ const RepoMockupCutaway: React.FC = () => {
           );
         })}
       </div>
-    </CutawayShell>
+    </MotionStage>
   );
 };
 
-// Clip 4 Beat 2 (47.5–55.2s / local 3.6–11.3s): Animated Star Click -> MP4 Release
-const StarClickCutaway: React.FC = () => {
+// Clip 4 Beat 2: Animated Star Click -> MP4 Release (NO repo link text!)
+const StarClickScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const clicked = frame >= 36;
@@ -753,9 +927,8 @@ const StarClickCutaway: React.FC = () => {
   });
 
   return (
-    <CutawayShell accent="#facc15">
+    <MotionStage top={170} bottom={560}>
       <div style={{ position: 'relative', marginBottom: 46 }}>
-        {/* Star Burst Particles */}
         {clicked
           ? Array.from({ length: 12 }).map((_, i) => {
               const a = (i / 12) * Math.PI * 2;
@@ -804,7 +977,6 @@ const StarClickCutaway: React.FC = () => {
           {clicked ? '★ Starred' : '☆ Star'}
         </div>
 
-        {/* Animated Cursor */}
         {!clicked ? (
           <svg
             width="64"
@@ -826,11 +998,10 @@ const StarClickCutaway: React.FC = () => {
         ) : null}
       </div>
 
-      {/* Render Progress -> Release MP4 */}
       {clicked ? (
         <div
           style={{
-            width: 760,
+            width: 780,
             padding: 36,
             borderRadius: 26,
             background: 'rgba(15,23,42,0.92)',
@@ -840,13 +1011,15 @@ const StarClickCutaway: React.FC = () => {
         >
           <div
             style={{
-              fontSize: 34,
+              fontSize: 36,
               fontWeight: 900,
               color: releaseReady ? '#4ade80' : '#38bdf8',
               marginBottom: 20,
             }}
           >
-            {releaseReady ? '✓ video.mp4 Ready di Releases!' : 'Rendering video.mp4...'}
+            {releaseReady
+              ? '✓ video.mp4 Ready di Releases!'
+              : 'Rendering video.mp4...'}
           </div>
           <div
             style={{
@@ -869,68 +1042,7 @@ const StarClickCutaway: React.FC = () => {
           </div>
         </div>
       ) : null}
-
-      {releaseReady ? (
-        <div
-          style={{
-            marginTop: 40,
-            padding: '18px 36px',
-            borderRadius: 999,
-            background: 'linear-gradient(90deg, #0284c7, #7c3aed)',
-            fontSize: 30,
-            fontWeight: 800,
-          }}
-        >
-          github.com/wacapi/remotion-video-editor
-        </div>
-      ) : null}
-    </CutawayShell>
-  );
-};
-
-// ---------- BASE A-ROLL WRAPPER ----------
-
-const BaseClip: React.FC<{
-  file: string;
-  durationInFrames: number;
-  zoomFrom?: number;
-  zoomTo?: number;
-  mute?: boolean;
-  children?: React.ReactNode;
-}> = ({
-  file,
-  durationInFrames,
-  zoomFrom = 1.0,
-  zoomTo = 1.07,
-  mute = false,
-  children,
-}) => {
-  const frame = useCurrentFrame();
-  const scale = interpolate(frame, [0, durationInFrames], [zoomFrom, zoomTo], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
-
-  return (
-    <AbsoluteFill
-      style={{ backgroundColor: '#020617', overflow: 'hidden', fontFamily: FONT }}
-    >
-      <AbsoluteFill style={{ transform: `scale(${scale})` }}>
-        <OffthreadVideo
-          src={staticFile(`footage/${file}`)}
-          muted={mute}
-          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-        />
-      </AbsoluteFill>
-      <AbsoluteFill
-        style={{
-          background:
-            'linear-gradient(180deg, rgba(2,6,23,0.45) 0%, transparent 25%, transparent 65%, rgba(2,6,23,0.78) 100%)',
-          pointerEvents: 'none',
-        }}
-      />
-      {children}
-    </AbsoluteFill>
+    </MotionStage>
   );
 };
 
@@ -943,26 +1055,30 @@ export const FootageReel: React.FC<FootageReelProps> = ({
     <AbsoluteFill style={{ backgroundColor: '#020617', fontFamily: FONT }}>
       {/* CLIP 1 (0.0–14.6s | 438f) — Hook */}
       <Sequence from={0} durationInFrames={438}>
-        <BaseClip
-          file="20261227_192338.mp4"
-          durationInFrames={438}
-          zoomFrom={1.0}
-          zoomTo={1.08}
-          mute={muteClips}
-        >
-          {/* Beat 1 (0.0–2.8s): A-Roll Face Hook */}
+        <AbsoluteFill>
+          <CanvasBackground accent="#38bdf8" />
+
+          <SpeakerVideoLayer
+            file="20261227_192338.mp4"
+            durationInFrames={438}
+            mute={muteClips}
+            keyframes={[
+              { startFrame: 0, mode: 'full', accent: '#38bdf8' },
+              { startFrame: 84, mode: 'bottom-right', accent: '#f87171' },
+              { startFrame: 168, mode: 'bottom-left', accent: '#fb923c' },
+              { startFrame: 321, mode: 'full', accent: '#4ade80' },
+            ]}
+          />
+
           <Sequence from={0} durationInFrames={84}>
             <TopBadge text="MOTION VIDEO TANPA RIBET" color="#38bdf8" />
           </Sequence>
-          {/* Beat 2 (2.8–5.6s): Cutaway — No After Effects */}
           <Sequence from={84} durationInFrames={84}>
-            <NoAfterEffectsCutaway />
+            <NoAfterEffectsScene />
           </Sequence>
-          {/* Beat 3 (5.6–10.7s): Cutaway — Laptop Panas -> Cloud Adem */}
           <Sequence from={168} durationInFrames={153}>
-            <NoOverheatCutaway />
+            <NoOverheatScene />
           </Sequence>
-          {/* Beat 4 (10.7–14.6s): Back to A-Roll + Badge */}
           <Sequence from={321} durationInFrames={117}>
             <TopBadge text="💬 Chat + 1 Klik Tombol" color="#4ade80" />
           </Sequence>
@@ -992,33 +1108,37 @@ export const FootageReel: React.FC<FootageReelProps> = ({
               },
             ]}
           />
-        </BaseClip>
+        </AbsoluteFill>
       </Sequence>
 
       {/* CLIP 2 (14.6–29.6s | 450f) — 3 Alat Utama */}
       <Sequence from={438} durationInFrames={450}>
-        <BaseClip
-          file="20261227_192510.mp4"
-          durationInFrames={450}
-          zoomFrom={1.07}
-          zoomTo={1.0}
-          mute={muteClips}
-        >
-          {/* Beat 5 (0.0–3.1s): A-Roll Face */}
+        <AbsoluteFill>
+          <CanvasBackground accent="#a78bfa" />
+
+          <SpeakerVideoLayer
+            file="20261227_192510.mp4"
+            durationInFrames={450}
+            mute={muteClips}
+            keyframes={[
+              { startFrame: 0, mode: 'full', accent: '#a78bfa' },
+              { startFrame: 93, mode: 'bottom-center', accent: '#38bdf8' },
+              { startFrame: 204, mode: 'bottom-right', accent: '#818cf8' },
+              { startFrame: 309, mode: 'bottom-left', accent: '#4ade80' },
+            ]}
+          />
+
           <Sequence from={0} durationInFrames={93}>
             <TopBadge text="3 ALAT UTAMA" color="#a78bfa" />
           </Sequence>
-          {/* Beat 6 (3.1–6.8s): Cutaway — Gemini <-> GitHub MCP */}
           <Sequence from={93} durationInFrames={111}>
-            <GeminiMcpCutaway />
+            <GeminiMcpScene />
           </Sequence>
-          {/* Beat 7 (6.8–10.3s): Cutaway — Remotion Timeline */}
           <Sequence from={204} durationInFrames={105}>
-            <RemotionTimelineCutaway />
+            <RemotionTimelineScene />
           </Sequence>
-          {/* Beat 8 (10.3–15.0s): Cutaway — GitHub Actions Cloud */}
           <Sequence from={309} durationInFrames={141}>
-            <CloudActionsCutaway />
+            <CloudActionsScene />
           </Sequence>
 
           <CaptionOverlay
@@ -1053,27 +1173,31 @@ export const FootageReel: React.FC<FootageReelProps> = ({
               },
             ]}
           />
-        </BaseClip>
+        </AbsoluteFill>
       </Sequence>
 
-      {/* CLIP 3 (29.6–43.9s | 429f) — Langkah 1: Repo Otomatis */}
+      {/* CLIP 3 (29.6–43.9s | 429f) — Screenshot Gemini + Repo Mockup */}
       <Sequence from={888} durationInFrames={429}>
-        <BaseClip
-          file="20261227_211707.mp4"
-          durationInFrames={429}
-          zoomFrom={1.0}
-          zoomTo={1.08}
-          mute={muteClips}
-        >
-          {/* Beat 9 (0.0–4.2s): Split-screen prompt + face */}
+        <AbsoluteFill>
+          <CanvasBackground accent="#22c55e" />
+
+          <SpeakerVideoLayer
+            file="20261227_211707.mp4"
+            durationInFrames={429}
+            mute={muteClips}
+            keyframes={[
+              { startFrame: 0, mode: 'bottom-right', accent: '#38bdf8' },
+              { startFrame: 126, mode: 'top-right', accent: '#22c55e' },
+              { startFrame: 336, mode: 'full', accent: '#4ade80' },
+            ]}
+          />
+
           <Sequence from={0} durationInFrames={126}>
-            <SplitPromptOverlay />
+            <ScreenshotPromptScene />
           </Sequence>
-          {/* Beat 10 (4.2–11.2s): Cutaway — GitHub Repo Mockup */}
           <Sequence from={126} durationInFrames={210}>
-            <RepoMockupCutaway />
+            <RepoMockupScene />
           </Sequence>
-          {/* Beat 11a (11.2–14.3s): Back to A-Roll Face */}
           <Sequence from={336} durationInFrames={93}>
             <TopBadge text="✓ SIAP LANGSUNG RENDER" color="#4ade80" />
           </Sequence>
@@ -1103,25 +1227,29 @@ export const FootageReel: React.FC<FootageReelProps> = ({
               },
             ]}
           />
-        </BaseClip>
+        </AbsoluteFill>
       </Sequence>
 
-      {/* CLIP 4 (43.9–55.2s | 339f) — Trigger ★ Star & CTA */}
+      {/* CLIP 4 (43.9–55.2s | 339f) — Trigger ★ Star */}
       <Sequence from={1317} durationInFrames={339}>
-        <BaseClip
-          file="20261227_211948.mp4"
-          durationInFrames={339}
-          zoomFrom={1.06}
-          zoomTo={1.0}
-          mute={muteClips}
-        >
-          {/* Beat 11b (0.0–3.6s): A-Roll Face */}
+        <AbsoluteFill>
+          <CanvasBackground accent="#facc15" />
+
+          <SpeakerVideoLayer
+            file="20261227_211948.mp4"
+            durationInFrames={339}
+            mute={muteClips}
+            keyframes={[
+              { startFrame: 0, mode: 'full', accent: '#818cf8' },
+              { startFrame: 108, mode: 'bottom-center', accent: '#facc15' },
+            ]}
+          />
+
           <Sequence from={0} durationInFrames={108}>
             <TopBadge text="⚡ Trigger: GitHub Actions" color="#818cf8" />
           </Sequence>
-          {/* Beat 12 (3.6–11.3s): Cutaway — Cursor Click ★ Star -> Release MP4 */}
           <Sequence from={108} durationInFrames={231}>
-            <StarClickCutaway />
+            <StarClickScene />
           </Sequence>
 
           <CaptionOverlay
@@ -1149,10 +1277,8 @@ export const FootageReel: React.FC<FootageReelProps> = ({
               },
             ]}
           />
-        </BaseClip>
+        </AbsoluteFill>
       </Sequence>
-
-      <TopProgressBar />
     </AbsoluteFill>
   );
 };
