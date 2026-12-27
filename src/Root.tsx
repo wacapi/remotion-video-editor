@@ -1,6 +1,7 @@
 import React from 'react';
 import { Composition } from 'remotion';
 import { MainVideo, MainVideoProps } from './MainVideo';
+import { VerticalVideo, VerticalVideoProps } from './VerticalVideo';
 import { CinematicTitleIntro } from './templates/CinematicTitleIntro';
 import { LowerThird } from './templates/LowerThird';
 import { StatCounter } from './templates/StatCounter';
@@ -16,6 +17,11 @@ const defaultMainProps: MainVideoProps = {
   ctaText: 'Star this repo to render via GitHub Actions',
 };
 
+const defaultVerticalProps: VerticalVideoProps = {
+  useAudio: false,
+  audioFileName: 'voiceover.wav',
+};
+
 export const RemotionRoot: React.FC = () => {
   return (
     <>
@@ -27,6 +33,15 @@ export const RemotionRoot: React.FC = () => {
         width={1920}
         height={1080}
         defaultProps={defaultMainProps}
+      />
+      <Composition
+        id="VerticalShort"
+        component={VerticalVideo}
+        durationInFrames={3600}
+        fps={30}
+        width={1080}
+        height={1920}
+        defaultProps={defaultVerticalProps}
       />
       <Composition
         id="TitleIntro"
