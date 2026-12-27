@@ -26,10 +26,12 @@ if (ciOnly && process.env.CI !== 'true') {
 const outDir = path.resolve(process.cwd(), 'public', 'footage');
 fs.mkdirSync(outDir, { recursive: true });
 
-const allPresent = EXPECTED_FILES.every((f) => {
-  const p = path.join(outDir, f);
-  return fs.existsSync(p) && fs.statSync(p).size > 100000;
-});
+const hasFile = (name, minBytes = 1000) => {
+  const p = path.join(outDir, name);
+  return fs.existsSync(p) && fs.statSync(p).size >= minBytes;
+};
+
+const allPresent = EXPECTED_FILES.every((f) => hasFile(f, 100000));
 
 if (!allPresent) {
   const rawUrl = process.env.DROPBOX_FOOTAGE_URL || DEFAULT_FOLDER_URL;
@@ -44,9 +46,23 @@ if (!allPresent) {
   });
 
   console.log('Extracting media files to public/footage/...');
-  execFileSync('unzip', ['-jo', zipPath, '-d', outDir], {
-    stdio: 'inherit',
-  });
+  try {
+    execFileSync('unzip', ['-jo', zipPath, '-d', outDir], {
+      stdio: 'inherit',
+    });
+  } catch (err) {
+    // Dropbox folder ZIPs include a root "/" entry, causing unzip to exit with
+    // status 1 or 2 ("mapname: conversion of failed") even when all files extracted.
+    const stillMissing = EXPECTED_FILES.filter((f) => !hasFile(f, 100000));
+    if (stillMissing.length > 0) {
+      throw new Error(
+        `unzip failed (status ${err.status}) and required files are missing: ${stillMissing.join(', ')}`
+      );
+    }
+    console.warn(
+      `Ignoring harmless Dropbox ZIP warning (unzip exit status ${err.status}); all required MP4 files extracted.`
+    );
+  }
 
   // Remove any non-media files that may have been inside the ZIP
   for (const file of fs.readdirSync(outDir)) {
@@ -65,7 +81,7 @@ if (!allPresent) {
 
 // Ensure the Google screenshot image is downloaded directly if not already present
 const screenshotPath = path.join(outDir, SCREENSHOT_NAME);
-if (!fs.existsSync(screenshotPath) || fs.statSync(screenshotPath).size < 1000) {
+if (!hasFile(SCREENSHOT_NAME, 1000)) {
   console.log(`Downloading ${SCREENSHOT_NAME} directly from Dropbox...`);
   execFileSync(
     'curl',
