@@ -11,41 +11,59 @@ export interface CaptionPhrase {
   words: CaptionWord[];
 }
 
-export type SceneLayout =
-  | "full-a-roll"
-  | "cutaway-typography"
-  | "a-roll-card"
-  | "cutaway-diagram"
-  | "cutaway-climax"
+export type PipMode = "full" | "circle-top-left";
+
+export interface PipKeyframe {
+  startFrame: number;
+  mode: PipMode;
+  label?: string;
+}
+
+export type OverlayType =
+  | "hook-headline"
+  | "no-after-effects"
+  | "no-overheat-cloud"
+  | "chat-one-click"
+  | "three-tools-intro"
+  | "gemini-mcp"
+  | "remotion-timeline"
+  | "github-actions-gear"
+  | "screenshot-prompt"
+  | "repo-mockup"
+  | "ready-to-render"
+  | "trigger-intro"
+  | "star-click-render"
   | "outro-cta";
 
-export type VisualCueType =
-  | "hook-frame"
-  | "stats-cards"
-  | "workflow-steps"
-  | "pip-screenshot"
-  | "climax-sticker"
-  | "cta-card";
-
-export interface TimelineScene {
+export interface ClipOverlay {
   id: string;
-  layout: SceneLayout;
+  type: OverlayType;
   startFrame: number;
   durationInFrames: number;
-  videoUrl: string;
-  videoSourceStartFrame: number;
-  muteVideo?: boolean;
-  objectPosition?: string;
-  headline: string;
+  headline?: string;
   subLabel?: string;
-  badgeText?: string;
-  visualCue: VisualCueType;
-  cards?: Array<{
-    title: string;
-    detail: string;
-    tag?: string;
-  }>;
   screenshotUrl?: string;
+}
+
+export interface ClipTimeline {
+  id: string;
+  fileName: string;
+  videoUrl: string;
+  startFrame: number;
+  durationInFrames: number;
+  objectPosition: string;
+  pipKeyframes: PipKeyframe[];
+  overlays: ClipOverlay[];
+}
+
+export interface PaletteConfig {
+  canvas: string;
+  surface: string;
+  maroon: string;
+  accent: string;
+  accentDark: string;
+  ivory: string;
+  muted: string;
 }
 
 export interface TimelineConfig {
@@ -55,29 +73,9 @@ export interface TimelineConfig {
   height: 1920;
   fps: 30;
   durationInFrames: number;
-  palette: {
-    canvas: "#0B0B0D";
-    surface: "#18181C";
-    maroon: "#591821";
-    accent: "#FF4D57";
-    accentDark: "#A61B2B";
-    ivory: "#F5F0E8";
-    muted: "#A8A3AB";
-  };
-  assets: {
-    speakerClips: Array<{
-      name: string;
-      url: string;
-      sizeBytes: number;
-      estimatedDurationSec: number;
-    }>;
-    screenshot: {
-      name: string;
-      url: string;
-      sizeBytes: number;
-    };
-  };
-  scenes: TimelineScene[];
+  palette: PaletteConfig;
+  screenshotUrl: string;
+  clips: ClipTimeline[];
   captions: CaptionPhrase[];
 }
 
@@ -85,13 +83,62 @@ export const FPS = 30;
 export const WIDTH = 1080;
 export const HEIGHT = 1920;
 
+const BASE_ASSET_URL = "https://assetmcp.wacapi.com";
+const SCREENSHOT_URL = `${BASE_ASSET_URL}/Screenshot_20261227_212923_Google.jpg`;
+
+function buildPhrase(
+  id: string,
+  startFrame: number,
+  endFrame: number,
+  rawText: string
+): CaptionPhrase {
+  const tokens = rawText.trim().split(/\s+/);
+  const totalFrames = Math.max(tokens.length, endFrame - startFrame);
+  const totalWeight = tokens.reduce(
+    (sum, token) => sum + Math.max(2, token.length),
+    0
+  );
+
+  let cursor = startFrame;
+  const words: CaptionWord[] = tokens.map((token, idx) => {
+    const isLast = idx === tokens.length - 1;
+    const share = Math.max(
+      2,
+      Math.round((Math.max(2, token.length) / totalWeight) * totalFrames)
+    );
+    const wordStart = cursor;
+    const wordEnd = isLast
+      ? endFrame
+      : Math.min(endFrame - (tokens.length - 1 - idx), wordStart + share);
+    cursor = wordEnd + 1;
+    return {
+      text: token,
+      startFrame: wordStart,
+      endFrame: Math.max(wordStart, wordEnd),
+    };
+  });
+
+  return {
+    id,
+    startFrame,
+    endFrame,
+    words,
+  };
+}
+
+// Total durasi potongan TikTok dari 4 klip asli:
+// 1. 20261227_192338.mp4 -> 438f (14.6s) | durasi asli 15.74s
+// 2. 20261227_192510.mp4 -> 450f (15.0s) | durasi asli 15.55s
+// 3. 20261227_211707.mp4 -> 429f (14.3s) | durasi asli 15.76s
+// 4. 20261227_211948.mp4 -> 339f (11.3s) | durasi asli 12.36s
+// Total = 1656 frame (55.2 detik @ 30fps)
 export const MAIN_VIDEO_TIMELINE: TimelineConfig = {
   id: "MainVideo",
-  title: "Alur Kerja Video Vertikal Remotion + MCP",
+  title: "Bikin Motion Video Otomatis: Gemini + GitHub MCP + Remotion",
   width: 1080,
   height: 1920,
   fps: 30,
-  durationInFrames: 1440, // 48 detik @ 30 fps
+  durationInFrames: 1656,
   palette: {
     canvas: "#0B0B0D",
     surface: "#18181C",
@@ -101,241 +148,213 @@ export const MAIN_VIDEO_TIMELINE: TimelineConfig = {
     ivory: "#F5F0E8",
     muted: "#A8A3AB",
   },
-  assets: {
-    speakerClips: [
-      {
-        name: "20261227_192338.mp4",
-        url: "https://assetmcp.wacapi.com/20261227_192338.mp4",
-        sizeBytes: 20593336,
-        estimatedDurationSec: 12,
-      },
-      {
-        name: "20261227_192510.mp4",
-        url: "https://assetmcp.wacapi.com/20261227_192510.mp4",
-        sizeBytes: 20351812,
-        estimatedDurationSec: 12,
-      },
-      {
-        name: "20261227_211707.mp4",
-        url: "https://assetmcp.wacapi.com/20261227_211707.mp4",
-        sizeBytes: 20613599,
-        estimatedDurationSec: 12,
-      },
-      {
-        name: "20261227_211948.mp4",
-        url: "https://assetmcp.wacapi.com/20261227_211948.mp4",
-        sizeBytes: 16217497,
-        estimatedDurationSec: 12,
-      },
-    ],
-    screenshot: {
-      name: "Screenshot_20261227_212923_Google.jpg",
-      url: "https://assetmcp.wacapi.com/Screenshot_20261227_212923_Google.jpg",
-      sizeBytes: 279180,
-    },
-  },
-  scenes: [
+  screenshotUrl: SCREENSHOT_URL,
+  clips: [
     {
-      id: "scene-hook",
-      layout: "full-a-roll",
+      id: "clip-1-hook",
+      fileName: "20261227_192338.mp4",
+      videoUrl: `${BASE_ASSET_URL}/20261227_192338.mp4`,
       startFrame: 0,
-      durationInFrames: 240, // 00:00 - 00:08
-      videoUrl: "https://assetmcp.wacapi.com/20261227_192338.mp4",
-      videoSourceStartFrame: 0,
-      objectPosition: "50% 25%",
-      headline: "BIKIN VIDEO OTOMATIS",
-      subLabel: "REMOTION + MCP",
-      badgeText: "HOOK",
-      visualCue: "hook-frame",
-    },
-    {
-      id: "scene-cutaway-typo",
-      layout: "cutaway-typography",
-      startFrame: 240,
-      durationInFrames: 180, // 00:08 - 00:14
-      videoUrl: "https://assetmcp.wacapi.com/20261227_192338.mp4",
-      videoSourceStartFrame: 240,
-      muteVideo: true,
-      objectPosition: "50% 20%",
-      headline: "SATU TIMELINE",
-      subLabel: "AUDIO TERJAGA",
-      badgeText: "CUTAWAY",
-      visualCue: "stats-cards",
-      cards: [
+      durationInFrames: 438,
+      objectPosition: "50% 24%",
+      pipKeyframes: [
+        { startFrame: 0, mode: "full" },
+        { startFrame: 84, mode: "circle-top-left", label: "TANPA AE" },
+        { startFrame: 168, mode: "circle-top-left", label: "CLOUD RENDER" },
+        { startFrame: 321, mode: "full" },
+      ],
+      overlays: [
         {
-          title: "1080×1920 @ 30fps",
-          detail: "Kanvas vertikal siap render",
-          tag: "FORMAT",
+          id: "ov-hook",
+          type: "hook-headline",
+          startFrame: 0,
+          durationInFrames: 84,
+          subLabel: "WORKFLOW BARU",
+          headline: "MOTION VIDEO TANPA RIBET",
         },
         {
-          title: "Audio Kontinu",
-          detail: "Tanpa reset saat pindah ke PiP",
-          tag: "SYNC",
+          id: "ov-no-ae",
+          type: "no-after-effects",
+          startFrame: 84,
+          durationInFrames: 84,
+          subLabel: "TANPA SOFTWARE BERAT",
+          headline: "NO AFTER EFFECTS",
+        },
+        {
+          id: "ov-overheat",
+          type: "no-overheat-cloud",
+          startFrame: 168,
+          durationInFrames: 153,
+          subLabel: "RINGAN & CEPAT",
+          headline: "RENDER DI CLOUD",
+        },
+        {
+          id: "ov-chat",
+          type: "chat-one-click",
+          startFrame: 321,
+          durationInFrames: 117,
+          subLabel: "SERBA OTOMATIS",
+          headline: "CHAT + 1 KLIK",
         },
       ],
     },
     {
-      id: "scene-a-roll-cards",
-      layout: "a-roll-card",
-      startFrame: 420,
-      durationInFrames: 270, // 00:14 - 00:23
-      videoUrl: "https://assetmcp.wacapi.com/20261227_192510.mp4",
-      videoSourceStartFrame: 0,
-      objectPosition: "50% 25%",
-      headline: "ASET DARI MCP",
-      subLabel: "ASSETMCP.WACAPI.COM",
-      badgeText: "A-ROLL",
-      visualCue: "workflow-steps",
-      cards: [
+      id: "clip-2-tools",
+      fileName: "20261227_192510.mp4",
+      videoUrl: `${BASE_ASSET_URL}/20261227_192510.mp4`,
+      startFrame: 438,
+      durationInFrames: 450,
+      objectPosition: "50% 24%",
+      pipKeyframes: [
+        { startFrame: 0, mode: "full" },
+        { startFrame: 93, mode: "circle-top-left", label: "ALAT 01 / 03" },
+        { startFrame: 204, mode: "circle-top-left", label: "ALAT 02 / 03" },
+        { startFrame: 309, mode: "circle-top-left", label: "ALAT 03 / 03" },
+      ],
+      overlays: [
         {
-          title: "4 Klip Pembicara",
-          detail: "Footage utama & cutaway tersinkron",
-          tag: "VIDEO",
+          id: "ov-three-tools",
+          type: "three-tools-intro",
+          startFrame: 0,
+          durationInFrames: 93,
+          subLabel: "RAHASIANYA",
+          headline: "3 ALAT UTAMA",
         },
         {
-          title: "1 Referensi Layar",
-          detail: "Tangkapan layar pendukung visual",
-          tag: "IMAGE",
+          id: "ov-gemini-mcp",
+          type: "gemini-mcp",
+          startFrame: 93,
+          durationInFrames: 111,
+          subLabel: "01 / 03 • AI CONNECTOR",
+          headline: "GEMINI ↔ GITHUB MCP",
+        },
+        {
+          id: "ov-remotion",
+          type: "remotion-timeline",
+          startFrame: 204,
+          durationInFrames: 105,
+          subLabel: "02 / 03 • REACT VIDEO",
+          headline: "REMOTION",
+        },
+        {
+          id: "ov-actions",
+          type: "github-actions-gear",
+          startFrame: 309,
+          durationInFrames: 141,
+          subLabel: "03 / 03 • CLOUD CI",
+          headline: "GITHUB ACTIONS",
         },
       ],
     },
     {
-      id: "scene-cutaway-diagram",
-      layout: "cutaway-diagram",
-      startFrame: 690,
-      durationInFrames: 270, // 00:23 - 00:32
-      videoUrl: "https://assetmcp.wacapi.com/20261227_211707.mp4",
-      videoSourceStartFrame: 0,
-      objectPosition: "50% 20%",
-      headline: "ARSITEKTUR PIP",
-      subLabel: "REFERENSI + DIAGRAM",
-      badgeText: "DIAGRAM",
-      visualCue: "pip-screenshot",
-      screenshotUrl:
-        "https://assetmcp.wacapi.com/Screenshot_20261227_212923_Google.jpg",
-    },
-    {
-      id: "scene-climax",
-      layout: "cutaway-climax",
-      startFrame: 960,
-      durationInFrames: 210, // 00:32 - 00:39
-      videoUrl: "https://assetmcp.wacapi.com/20261227_211948.mp4",
-      videoSourceStartFrame: 0,
-      objectPosition: "50% 20%",
-      headline: "SIAP RENDER",
-      subLabel: "MAINVIDEO",
-      badgeText: "KLIMAKS",
-      visualCue: "climax-sticker",
-    },
-    {
-      id: "scene-outro",
-      layout: "outro-cta",
-      startFrame: 1170,
-      durationInFrames: 270, // 00:39 - 00:48
-      videoUrl: "https://assetmcp.wacapi.com/20261227_211948.mp4",
-      videoSourceStartFrame: 270,
-      muteVideo: true,
-      objectPosition: "50% 22%",
-      headline: "CEK & RENDER",
-      subLabel: "REMOTION STUDIO",
-      badgeText: "OUTRO",
-      visualCue: "cta-card",
-      cards: [
+      id: "clip-3-build",
+      fileName: "20261227_211707.mp4",
+      videoUrl: `${BASE_ASSET_URL}/20261227_211707.mp4`,
+      startFrame: 888,
+      durationInFrames: 429,
+      objectPosition: "50% 24%",
+      pipKeyframes: [
+        { startFrame: 0, mode: "circle-top-left", label: "LANGKAH 1" },
+        { startFrame: 126, mode: "circle-top-left", label: "REPO OTOMATIS" },
+        { startFrame: 336, mode: "full" },
+      ],
+      overlays: [
         {
-          title: "npm run typecheck",
-          detail: "Pastikan tipe & timeline valid",
-          tag: "STEP 1",
+          id: "ov-screenshot",
+          type: "screenshot-prompt",
+          startFrame: 0,
+          durationInFrames: 126,
+          subLabel: "PROMPT KE GEMINI",
+          screenshotUrl: SCREENSHOT_URL,
         },
         {
-          title: "Preview MainVideo",
-          detail: "Verifikasi hook, PiP, dan caption",
-          tag: "STEP 2",
+          id: "ov-repo",
+          type: "repo-mockup",
+          startFrame: 126,
+          durationInFrames: 210,
+          subLabel: "PUBLIC REPOSITORY",
+          headline: "STRUKTUR SIAP PAKAI",
+        },
+        {
+          id: "ov-ready",
+          type: "ready-to-render",
+          startFrame: 336,
+          durationInFrames: 93,
+          subLabel: "LENGKAP & VALID",
+          headline: "SIAP DIRENDER",
+        },
+      ],
+    },
+    {
+      id: "clip-4-trigger",
+      fileName: "20261227_211948.mp4",
+      videoUrl: `${BASE_ASSET_URL}/20261227_211948.mp4`,
+      startFrame: 1317,
+      durationInFrames: 339,
+      objectPosition: "50% 24%",
+      pipKeyframes: [
+        { startFrame: 0, mode: "full" },
+        { startFrame: 108, mode: "circle-top-left", label: "TRIGGER" },
+      ],
+      overlays: [
+        {
+          id: "ov-trigger-intro",
+          type: "trigger-intro",
+          startFrame: 0,
+          durationInFrames: 108,
+          subLabel: "OTOMATISASI",
+          headline: "GITHUB ACTIONS",
+        },
+        {
+          id: "ov-star",
+          type: "star-click-render",
+          startFrame: 108,
+          durationInFrames: 162,
+          subLabel: "KLIK BINTANG",
+          headline: "STAR → RENDER",
+        },
+        {
+          id: "ov-outro",
+          type: "outro-cta",
+          startFrame: 270,
+          durationInFrames: 69,
+          subLabel: "SELAMAT MENCOBA",
+          headline: "SESIMPEL ITU",
         },
       ],
     },
   ],
+  // Transkrip suara asli per frasa pendek (3-7 kata) & highlight per kata
   captions: [
-    {
-      id: "c-1",
-      startFrame: 10,
-      endFrame: 110,
-      words: [
-        { text: "Ini", startFrame: 10, endFrame: 24 },
-        { text: "cara", startFrame: 25, endFrame: 42 },
-        { text: "rakit", startFrame: 43, endFrame: 62 },
-        { text: "video", startFrame: 63, endFrame: 84 },
-        { text: "vertikal", startFrame: 85, endFrame: 110 },
-      ],
-    },
-    {
-      id: "c-2",
-      startFrame: 115,
-      endFrame: 235,
-      words: [
-        { text: "dari", startFrame: 115, endFrame: 132 },
-        { text: "aset", startFrame: 133, endFrame: 155 },
-        { text: "MCP", startFrame: 156, endFrame: 185 },
-        { text: "di", startFrame: 186, endFrame: 198 },
-        { text: "Remotion.", startFrame: 199, endFrame: 235 },
-      ],
-    },
-    {
-      id: "c-3",
-      startFrame: 248,
-      endFrame: 410,
-      words: [
-        { text: "Cutaway", startFrame: 248, endFrame: 282 },
-        { text: "hitam-merah", startFrame: 283, endFrame: 332 },
-        { text: "dengan", startFrame: 333, endFrame: 358 },
-        { text: "PiP", startFrame: 359, endFrame: 382 },
-        { text: "bulat.", startFrame: 383, endFrame: 410 },
-      ],
-    },
-    {
-      id: "c-4",
-      startFrame: 430,
-      endFrame: 680,
-      words: [
-        { text: "Kartu", startFrame: 430, endFrame: 465 },
-        { text: "putih", startFrame: 466, endFrame: 505 },
-        { text: "gading", startFrame: 506, endFrame: 555 },
-        { text: "menjaga", startFrame: 556, endFrame: 605 },
-        { text: "kontras", startFrame: 606, endFrame: 680 },
-      ],
-    },
-    {
-      id: "c-5",
-      startFrame: 700,
-      endFrame: 950,
-      words: [
-        { text: "Audio", startFrame: 700, endFrame: 745 },
-        { text: "tetap", startFrame: 746, endFrame: 790 },
-        { text: "mulus", startFrame: 791, endFrame: 845 },
-        { text: "saat", startFrame: 846, endFrame: 890 },
-        { text: "pindah", startFrame: 891, endFrame: 950 },
-      ],
-    },
-    {
-      id: "c-6",
-      startFrame: 970,
-      endFrame: 1160,
-      words: [
-        { text: "Satu", startFrame: 970, endFrame: 1010 },
-        { text: "komposisi", startFrame: 1011, endFrame: 1075 },
-        { text: "MainVideo", startFrame: 1076, endFrame: 1125 },
-        { text: "siap.", startFrame: 1126, endFrame: 1160 },
-      ],
-    },
-    {
-      id: "c-7",
-      startFrame: 1180,
-      endFrame: 1410,
-      words: [
-        { text: "Cek", startFrame: 1180, endFrame: 1225 },
-        { text: "typecheck,", startFrame: 1226, endFrame: 1295 },
-        { text: "preview", startFrame: 1296, endFrame: 1355 },
-        { text: "Studio,", startFrame: 1356, endFrame: 1410 },
-      ],
-    },
+    // Clip 1 (0 - 438)
+    buildPhrase("c-1a", 5, 86, "Bikin motion video keren"),
+    buildPhrase("c-1b", 87, 170, "tanpa buka After Effects!"),
+    buildPhrase("c-1c", 177, 249, "Tanpa nunggu render berjam-jam"),
+    buildPhrase("c-1d", 250, 321, "dan tanpa bikin laptop panas."),
+    buildPhrase("c-1e", 329, 379, "Sekarang cukup lewat chat"),
+    buildPhrase("c-1f", 380, 429, "dan klik satu tombol aja!"),
+
+    // Clip 2 (438 - 888)
+    buildPhrase("c-2a", 440, 533, "Rahasianya: kombinasi tiga alat ini!"),
+    buildPhrase("c-2b", 539, 591, "Pertama, Gemini yang terhubung"),
+    buildPhrase("c-2c", 592, 644, "ke GitHub MCP."),
+    buildPhrase("c-2d", 653, 700, "Kedua, ada Remotion"),
+    buildPhrase("c-2e", 701, 749, "di dalam repository GitHub."),
+    buildPhrase("c-2f", 753, 815, "Ketiga, GitHub Actions"),
+    buildPhrase("c-2g", 816, 879, "untuk render di cloud!"),
+
+    // Clip 3 (888 - 1317)
+    buildPhrase("c-3a", 899, 954, "Langkah pertama,"),
+    buildPhrase("c-3b", 955, 1014, "cukup kasih instruksi lewat Gemini."),
+    buildPhrase("c-3c", 1019, 1122, "Dengan GitHub Custom MCP,"),
+    buildPhrase("c-3d", 1123, 1224, "Gemini langsung bikin public repo lengkap."),
+    buildPhrase("c-3e", 1232, 1308, "Struktur Remotion-nya udah siap dirender!"),
+
+    // Clip 4 (1317 - 1656)
+    buildPhrase("c-4a", 1317, 1372, "Untuk rendernya,"),
+    buildPhrase("c-4b", 1373, 1427, "saya kasih trigger di GitHub Actions."),
+    buildPhrase("c-4c", 1433, 1512, "Cukup kasih BINTANG di repo,"),
+    buildPhrase("c-4d", 1513, 1586, "videonya langsung ter-render!"),
+    buildPhrase("c-4e", 1602, 1650, "Sesimpel itu! Selamat mencoba."),
   ],
 };
