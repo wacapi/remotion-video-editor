@@ -14,7 +14,7 @@ import {
 export const WORKBOOK_PROMO_FPS = 30;
 export const WORKBOOK_PROMO_WIDTH = 1080;
 export const WORKBOOK_PROMO_HEIGHT = 1920;
-// Narration is 64.96s (~1949 frames) + brief CTA hold = 66s (1980 frames)
+// Exact narration length: 64.96s (1949 frames @ 30fps) + ~1s CTA hold = 1980 frames
 export const WORKBOOK_PROMO_DURATION_IN_FRAMES = 1980;
 
 const PALETTE = {
@@ -35,93 +35,141 @@ interface CaptionCue {
   startFrame: number;
   endFrame: number;
   text: string;
-  highlight: string;
 }
 
+// Frame ranges measured directly from narasi_workbook_angka_huruf.wav (RMS pause analysis @ 30fps)
 const CAPTION_CUES: CaptionCue[] = [
+  // Seg 01: 0.05s -> 4.70s (frames 2 -> 141)
   {
     startFrame: 0,
-    endFrame: 120,
-    text: "Bingung cari cara seru biar anak semangat belajar",
-    highlight: "cara seru",
+    endFrame: 78,
+    text: "Bingung cari cara seru biar anak semangat",
   },
   {
-    startFrame: 120,
-    endFrame: 240,
-    text: "angka dan huruf tanpa cepat bosan?",
-    highlight: "tanpa cepat bosan?",
+    startFrame: 78,
+    endFrame: 150,
+    text: "belajar angka & huruf tanpa cepat bosan?",
   },
+  // Seg 02+03: 5.20s -> 7.45s (frames 156 -> 224)
   {
-    startFrame: 240,
-    endFrame: 345,
+    startFrame: 156,
+    endFrame: 232,
     text: "Kenalin, Workbook Angka dan Huruf!",
-    highlight: "Workbook Angka dan Huruf!",
+  },
+  // Seg 04: 8.05s -> 12.10s (frames 242 -> 363)
+  {
+    startFrame: 242,
+    endFrame: 310,
+    text: "Aplikasi belajar interaktif yang bisa",
   },
   {
-    startFrame: 345,
-    endFrame: 465,
-    text: "Aplikasi belajar interaktif langsung lewat browser.",
-    highlight: "lewat browser.",
+    startFrame: 310,
+    endFrame: 374,
+    text: "langsung diakses lewat browser.",
+  },
+  // Seg 05: 12.65s -> 15.85s (frames 380 -> 476)
+  {
+    startFrame: 380,
+    endFrame: 482,
+    text: "Di dalamnya ada 20 slide angka 1 sampai 20,",
+  },
+  // Seg 06: 16.20s -> 18.35s (frames 486 -> 550)
+  {
+    startFrame: 486,
+    endFrame: 556,
+    text: "dan 26 slide huruf A sampai Z,",
+  },
+  // Seg 07+08+09: 18.70s -> 22.95s (frames 561 -> 688)
+  {
+    startFrame: 561,
+    endFrame: 635,
+    text: "lengkap huruf besar, huruf kecil,",
   },
   {
-    startFrame: 465,
-    endFrame: 615,
-    text: "Ada 20 slide angka 1–20 dan 26 slide huruf A–Z",
-    highlight: "20 slide angka",
+    startFrame: 635,
+    endFrame: 698,
+    text: "serta contoh kalimat sederhana.",
+  },
+  // Seg 10: 23.55s -> 26.50s (frames 706 -> 795)
+  {
+    startFrame: 706,
+    endFrame: 800,
+    text: "Klik tombol Dengarkan untuk melatih pelafalan,",
+  },
+  // Seg 11: 26.75s -> 31.25s (frames 802 -> 938)
+  {
+    startFrame: 802,
+    endFrame: 874,
+    text: "lalu tandai selesai untuk memantau progres",
   },
   {
-    startFrame: 615,
-    endFrame: 750,
-    text: "lengkap huruf besar, kecil, dan contoh kalimat.",
-    highlight: "contoh kalimat.",
+    startFrame: 874,
+    endFrame: 948,
+    text: "belajar hingga 46 materi.",
+  },
+  // Seg 12: 31.88s -> 37.44s (frames 956 -> 1123)
+  {
+    startFrame: 956,
+    endFrame: 1044,
+    text: "Gak cuma membaca, si kecil juga bisa",
   },
   {
-    startFrame: 750,
-    endFrame: 890,
-    text: "Klik Dengarkan untuk pelafalan & pantau 46 materi.",
-    highlight: "46 materi.",
+    startFrame: 1044,
+    endFrame: 1128,
+    text: "latihan menulis menebalkan garis panduan",
   },
+  // Seg 13: 37.72s -> 38.90s (frames 1132 -> 1167)
   {
-    startFrame: 890,
-    endFrame: 1060,
-    text: "Si kecil bisa langsung latihan menulis menebalkan garis",
-    highlight: "latihan menulis",
+    startFrame: 1132,
+    endFrame: 1176,
+    text: "pakai jari, stylus, atau mouse.",
   },
+  // Seg 14: 39.32s -> 40.70s (frames 1180 -> 1221)
   {
-    startFrame: 1060,
-    endFrame: 1230,
-    text: "pakai jari, stylus, atau mouse plus warna & undo.",
-    highlight: "jari, stylus, atau mouse",
+    startFrame: 1180,
+    endFrame: 1228,
+    text: "Lengkap dengan pilihan warna,",
   },
+  // Seg 15: 41.08s -> 43.50s (frames 1232 -> 1305)
   {
-    startFrame: 1230,
-    endFrame: 1410,
-    text: "Ada 12 gambar mewarnai interaktif seperti roket",
-    highlight: "12 gambar mewarnai",
+    startFrame: 1232,
+    endFrame: 1318,
+    text: "pengatur ketebalan garis, & tombol undo.",
   },
+  // Seg 16: 44.22s -> 48.52s (frames 1327 -> 1456)
   {
-    startFrame: 1410,
-    endFrame: 1525,
-    text: "lengkap dengan kuas, isi warna, dan ceritakan.",
-    highlight: "kuas, isi warna,",
+    startFrame: 1327,
+    endFrame: 1464,
+    text: "Ada juga 12 gambar mewarnai interaktif seperti roket,",
   },
+  // Seg 17: 49.00s -> 52.38s (frames 1470 -> 1571)
   {
-    startFrame: 1525,
-    endFrame: 1635,
+    startFrame: 1470,
+    endFrame: 1584,
+    text: "lengkap kuas, isi warna, & fitur ceritakan.",
+  },
+  // Seg 18: 53.06s -> 55.74s (frames 1592 -> 1672)
+  {
+    startFrame: 1592,
+    endFrame: 1684,
     text: "Lalu uji pemahaman lewat Kuis Ceria yang seru.",
-    highlight: "Kuis Ceria",
+  },
+  // Seg 19+20: 56.36s -> 60.10s (frames 1691 -> 1803)
+  {
+    startFrame: 1691,
+    endFrame: 1814,
+    text: "Hebatnya lagi, semua slide bisa dicetak dengan 1 klik!",
+  },
+  // Seg 21+22: 60.70s -> 64.80s (frames 1821 -> 1944)
+  {
+    startFrame: 1821,
+    endFrame: 1882,
+    text: "Yuk, coba sekarang dan buat momen",
   },
   {
-    startFrame: 1635,
-    endFrame: 1785,
-    text: "Semua slide bisa langsung dicetak dengan satu klik!",
-    highlight: "satu klik!",
-  },
-  {
-    startFrame: 1785,
-    endFrame: 1980,
-    text: "Yuk, coba sekarang dan buat belajar jadi menyenangkan!",
-    highlight: "coba sekarang",
+    startFrame: 1882,
+    endFrame: 1965,
+    text: "belajar si kecil jauh lebih menyenangkan!",
   },
 ];
 
@@ -253,7 +301,7 @@ const BackgroundPhoto: React.FC<{
   );
 };
 
-// Scene 1: Hook (0–240 frames)
+// Scene 1: Hook (0–156 frames | 0.00s -> 5.20s)
 const HookScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -263,7 +311,7 @@ const HookScene: React.FC = () => {
     config: { damping: 14, stiffness: 160 },
   });
   const y = interpolate(pop, [0, 1], [40, 0]);
-  const bracketsOpacity = interpolate(frame, [8, 22], [0, 0.9], {
+  const bracketsOpacity = interpolate(frame, [6, 20], [0, 0.9], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
@@ -272,9 +320,9 @@ const HookScene: React.FC = () => {
     <AbsoluteFill>
       <BackgroundPhoto
         src="footage/workbook-angka-huruf/b-roll/anak_belajar_tablet.jpg"
-        duration={240}
+        duration={156}
         zoomFrom={1.0}
-        zoomTo={1.09}
+        zoomTo={1.08}
         darken={0.42}
       />
       <CornerBrackets opacity={bracketsOpacity} />
@@ -308,12 +356,12 @@ const HookScene: React.FC = () => {
   );
 };
 
-// Scene 2: Cutaway Intro App (240–465 frames, local 0–225)
+// Scene 2: Cutaway Intro App (156–380 frames | 5.20s -> 12.67s, local 0–224)
 const IntroCutawayScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const cardPop = spring({
-    frame: Math.max(0, frame - 6),
+    frame: Math.max(0, frame - 4),
     fps,
     config: { damping: 15, stiffness: 150 },
   });
@@ -386,7 +434,7 @@ const IntroCutawayScene: React.FC = () => {
           }}
         >
           {chips.map((label, idx) => {
-            const delay = 24 + idx * 10;
+            const delay = 60 + idx * 14;
             const p = spring({
               frame: Math.max(0, frame - delay),
               fps,
@@ -417,20 +465,27 @@ const IntroCutawayScene: React.FC = () => {
   );
 };
 
-// Scene 3: Angka 1–20 & Huruf A–Z + Progres (465–890 frames, local 0–425)
+// Scene 3: Angka 1–20 & Huruf A–Z + Progres (380–956 frames | 12.67s -> 31.87s, local 0–576)
 const NumbersAndLettersScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const showLetters = frame >= 200;
+  // Local 106 = global 486 (16.20s): "dan 26 slide huruf A sampai Z"
+  const showLetters = frame >= 106;
+  // Local 326 = global 706 (23.55s): "Klik tombol Dengarkan..."
+  const audioPulse =
+    frame >= 326 && frame < 416
+      ? 1 + 0.08 * Math.sin(((frame - 326) / 6) * Math.PI)
+      : 1;
+  // Local 422 -> 540 (global 802 -> 920): "...memantau progres belajar hingga 46 materi"
   const progressValue = Math.round(
-    interpolate(frame, [260, 390], [0, 46], {
+    interpolate(frame, [422, 540], [0, 46], {
       extrapolateLeft: "clamp",
       extrapolateRight: "clamp",
     })
   );
   const progressPct = (progressValue / 46) * 100;
   const cardIn = spring({
-    frame: Math.max(0, frame - 8),
+    frame: Math.max(0, frame - 6),
     fps,
     config: { damping: 16, stiffness: 150 },
   });
@@ -440,7 +495,7 @@ const NumbersAndLettersScene: React.FC = () => {
       {showLetters ? (
         <BackgroundPhoto
           src="footage/workbook-angka-huruf/b-roll/anak_belajar_huruf.jpg"
-          duration={225}
+          duration={470}
           zoomFrom={1.0}
           zoomTo={1.07}
           darken={0.48}
@@ -448,9 +503,9 @@ const NumbersAndLettersScene: React.FC = () => {
       ) : (
         <BackgroundPhoto
           src="footage/workbook-angka-huruf/b-roll/balok_angka_edukasi.jpg"
-          duration={200}
+          duration={106}
           zoomFrom={1.0}
-          zoomTo={1.08}
+          zoomTo={1.07}
           darken={0.48}
         />
       )}
@@ -474,7 +529,7 @@ const NumbersAndLettersScene: React.FC = () => {
         </div>
       </div>
 
-      {/* Feature Card in safe zone y: 980–1380 */}
+      {/* Feature Card in safe zone y: 960–1380 */}
       <div
         style={{
           position: "absolute",
@@ -534,10 +589,16 @@ const NumbersAndLettersScene: React.FC = () => {
             style={{
               padding: "18px 26px",
               borderRadius: 20,
-              backgroundColor: PALETTE.accentDeep,
+              backgroundColor:
+                frame >= 326 ? PALETTE.accentBright : PALETTE.accentDeep,
               color: PALETTE.ivory,
               fontSize: 28,
               fontWeight: 800,
+              transform: `scale(${audioPulse})`,
+              boxShadow:
+                frame >= 326
+                  ? "0 10px 26px rgba(255,77,87,0.45)"
+                  : "0 6px 14px rgba(0,0,0,0.2)",
             }}
           >
             🔊 Dengarkan
@@ -585,16 +646,17 @@ const NumbersAndLettersScene: React.FC = () => {
   );
 };
 
-// Scene 4: Latihan Menulis / Tracing (890–1230 frames, local 0–340)
+// Scene 4: Latihan Menulis / Tracing (956–1327 frames | 31.87s -> 44.23s, local 0–371)
 const TracingScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const strokeDashOffset = interpolate(frame, [40, 220], [520, 0], {
+  // Stroke completes right as "menebalkan garis panduan pakai jari, stylus, atau mouse" ends (~local 220)
+  const strokeDashOffset = interpolate(frame, [45, 215], [520, 0], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
   const cardIn = spring({
-    frame: Math.max(0, frame - 8),
+    frame: Math.max(0, frame - 6),
     fps,
     config: { damping: 16, stiffness: 150 },
   });
@@ -604,7 +666,7 @@ const TracingScene: React.FC = () => {
     <AbsoluteFill>
       <BackgroundPhoto
         src="footage/workbook-angka-huruf/b-roll/anak_latihan_menulis.jpg"
-        duration={340}
+        duration={371}
         zoomFrom={1.0}
         zoomTo={1.07}
         darken={0.48}
@@ -624,7 +686,9 @@ const TracingScene: React.FC = () => {
         >
           Tebalkan Garis
           <br />
-          <span style={{ color: PALETTE.accentBright }}>Jari / Stylus / Mouse</span>
+          <span style={{ color: PALETTE.accentBright }}>
+            Jari / Stylus / Mouse
+          </span>
         </div>
       </div>
 
@@ -690,19 +754,31 @@ const TracingScene: React.FC = () => {
               gap: 14,
             }}
           >
-            {colors.map((c) => (
-              <div
-                key={c}
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 22,
-                  backgroundColor: c,
-                  border: "4px solid #FFFFFF",
-                  boxShadow: "0 4px 10px rgba(0,0,0,0.2)",
-                }}
-              />
-            ))}
+            {colors.map((c, idx) => {
+              // Color dots pop when "pilihan warna" is spoken (~local 224)
+              const dotScale =
+                frame >= 224 + idx * 4
+                  ? spring({
+                      frame: frame - (224 + idx * 4),
+                      fps,
+                      config: { damping: 12, stiffness: 200 },
+                    })
+                  : 0.7;
+              return (
+                <div
+                  key={c}
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 22,
+                    backgroundColor: c,
+                    border: "4px solid #FFFFFF",
+                    transform: `scale(${dotScale})`,
+                    boxShadow: "0 4px 10px rgba(0,0,0,0.2)",
+                  }}
+                />
+              );
+            })}
           </div>
           <div
             style={{
@@ -734,17 +810,18 @@ const TracingScene: React.FC = () => {
   );
 };
 
-// Scene 5: Mewarnai & Kuis Ceria (1230–1635 frames, local 0–405)
+// Scene 5: Mewarnai & Kuis Ceria (1327–1691 frames | 44.23s -> 56.37s, local 0–364)
 const ColoringAndQuizScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const showQuiz = frame >= 245;
+  // Local 265 = global 1592 (53.06s): "Lalu uji pemahaman lewat Kuis Ceria yang seru."
+  const showQuiz = frame >= 265;
   const quizPop = spring({
-    frame: Math.max(0, frame - 245),
+    frame: Math.max(0, frame - 265),
     fps,
     config: { damping: 14, stiffness: 160 },
   });
-  const selectedAnswer = frame >= 320;
+  const selectedAnswer = frame >= 315;
 
   return (
     <AbsoluteFill>
@@ -759,7 +836,7 @@ const ColoringAndQuizScene: React.FC = () => {
       ) : (
         <BackgroundPhoto
           src="footage/workbook-angka-huruf/b-roll/anak_mewarnai_kreatif.jpg"
-          duration={245}
+          duration={265}
           zoomFrom={1.0}
           zoomTo={1.08}
           darken={0.45}
@@ -909,16 +986,16 @@ const ColoringAndQuizScene: React.FC = () => {
   );
 };
 
-// Scene 6: CTA Climax (1635–1980 frames, local 0–345)
+// Scene 6: CTA Climax (1691–1980 frames | 56.37s -> 66.00s, local 0–289)
 const CtaScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const pop = spring({
-    frame: Math.max(0, frame - 6),
+    frame: Math.max(0, frame - 4),
     fps,
     config: { damping: 14, stiffness: 150 },
   });
-  const fadeOut = interpolate(frame, [320, 345], [1, 0], {
+  const fadeOut = interpolate(frame, [264, 289], [1, 0], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
@@ -1004,6 +1081,7 @@ const CtaScene: React.FC = () => {
   );
 };
 
+// Progressive word-by-word highlight synced proportionally across each exact RMS segment
 const CaptionOverlay: React.FC = () => {
   const frame = useCurrentFrame();
   const cue = CAPTION_CUES.find(
@@ -1013,10 +1091,17 @@ const CaptionOverlay: React.FC = () => {
     return null;
   }
 
-  const idx = cue.text.indexOf(cue.highlight);
-  const before = idx >= 0 ? cue.text.slice(0, idx) : cue.text;
-  const hit = idx >= 0 ? cue.highlight : "";
-  const after = idx >= 0 ? cue.text.slice(idx + cue.highlight.length) : "";
+  const words = cue.text.split(" ");
+  const progress = interpolate(
+    frame,
+    [cue.startFrame, Math.max(cue.startFrame + 1, cue.endFrame - 4)],
+    [0, words.length],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    }
+  );
+  const activeIdx = Math.min(words.length - 1, Math.floor(progress));
 
   return (
     <div
@@ -1035,9 +1120,18 @@ const CaptionOverlay: React.FC = () => {
         zIndex: 50,
       }}
     >
-      <span>{before}</span>
-      {hit ? <span style={{ color: PALETTE.accentBright }}>{hit}</span> : null}
-      <span>{after}</span>
+      {words.map((word, idx) => (
+        <span
+          key={`${cue.startFrame}-${idx}`}
+          style={{
+            color: idx === activeIdx ? PALETTE.accentBright : PALETTE.ivory,
+            marginRight: idx < words.length - 1 ? 10 : 0,
+            display: "inline-block",
+          }}
+        >
+          {word}
+        </span>
+      ))}
     </div>
   );
 };
@@ -1052,22 +1146,22 @@ export const WorkbookPromo: React.FC = () => {
     >
       <Audio src={staticFile("footage/narasi_workbook_angka_huruf.wav")} />
 
-      <Sequence from={0} durationInFrames={240}>
+      <Sequence from={0} durationInFrames={156}>
         <HookScene />
       </Sequence>
-      <Sequence from={240} durationInFrames={225}>
+      <Sequence from={156} durationInFrames={224}>
         <IntroCutawayScene />
       </Sequence>
-      <Sequence from={465} durationInFrames={425}>
+      <Sequence from={380} durationInFrames={576}>
         <NumbersAndLettersScene />
       </Sequence>
-      <Sequence from={890} durationInFrames={340}>
+      <Sequence from={956} durationInFrames={371}>
         <TracingScene />
       </Sequence>
-      <Sequence from={1230} durationInFrames={405}>
+      <Sequence from={1327} durationInFrames={364}>
         <ColoringAndQuizScene />
       </Sequence>
-      <Sequence from={1635} durationInFrames={345}>
+      <Sequence from={1691} durationInFrames={289}>
         <CtaScene />
       </Sequence>
 
