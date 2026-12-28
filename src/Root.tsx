@@ -1,21 +1,23 @@
 import React from "react";
 import { Composition } from "remotion";
-import { MainVideo } from "./MainVideo";
-import { HEIGHT, MAIN_VIDEO_TIMELINE, WIDTH } from "./timeline";
+import {
+  WorkbookPromo,
+  WORKBOOK_PROMO_DURATION_IN_FRAMES,
+  WORKBOOK_PROMO_FPS,
+  WORKBOOK_PROMO_HEIGHT,
+  WORKBOOK_PROMO_WIDTH,
+} from "./WorkbookPromo";
 
 export const RemotionRoot: React.FC = () => {
   return (
     <>
       <Composition
         id="MainVideo"
-        component={MainVideo}
-        durationInFrames={MAIN_VIDEO_TIMELINE.durationInFrames}
-        fps={MAIN_VIDEO_TIMELINE.fps}
-        width={WIDTH}
-        height={HEIGHT}
-        defaultProps={{
-          timeline: MAIN_VIDEO_TIMELINE,
-        }}
+        component={WorkbookPromo}
+        durationInFrames={WORKBOOK_PROMO_DURATION_IN_FRAMES}
+        fps={WORKBOOK_PROMO_FPS}
+        width={WORKBOOK_PROMO_WIDTH}
+        height={WORKBOOK_PROMO_HEIGHT}
       />
     </>
   );
