@@ -13,7 +13,8 @@ export interface CaptionPhrase {
   words: CaptionWord[];
 }
 
-export type PipMode = "full" | "circle-top-left";
+// Keep accepting the previous mode name in saved timeline props.
+export type PipMode = "full" | "top-left" | "circle-top-left";
 
 export interface PipKeyframe {
   startFrame: number;
@@ -161,8 +162,8 @@ export const MAIN_VIDEO_TIMELINE: TimelineConfig = {
       objectPosition: "50% 24%",
       pipKeyframes: [
         { startFrame: 0, mode: "full" },
-        { startFrame: 84, mode: "circle-top-left", label: "TANPA AE" },
-        { startFrame: 168, mode: "circle-top-left", label: "CLOUD RENDER" },
+        { startFrame: 84, mode: "top-left", label: "TANPA AE" },
+        { startFrame: 168, mode: "top-left", label: "CLOUD RENDER" },
         { startFrame: 321, mode: "full" },
       ],
       overlays: [
@@ -209,9 +210,9 @@ export const MAIN_VIDEO_TIMELINE: TimelineConfig = {
       objectPosition: "50% 24%",
       pipKeyframes: [
         { startFrame: 0, mode: "full" },
-        { startFrame: 93, mode: "circle-top-left", label: "ALAT 01 / 03" },
-        { startFrame: 204, mode: "circle-top-left", label: "ALAT 02 / 03" },
-        { startFrame: 309, mode: "circle-top-left", label: "ALAT 03 / 03" },
+        { startFrame: 93, mode: "top-left", label: "ALAT 01 / 03" },
+        { startFrame: 204, mode: "top-left", label: "ALAT 02 / 03" },
+        { startFrame: 309, mode: "top-left", label: "ALAT 03 / 03" },
       ],
       overlays: [
         {
@@ -256,8 +257,8 @@ export const MAIN_VIDEO_TIMELINE: TimelineConfig = {
       durationInFrames: 429,
       objectPosition: "50% 24%",
       pipKeyframes: [
-        { startFrame: 0, mode: "circle-top-left", label: "LANGKAH 1" },
-        { startFrame: 126, mode: "circle-top-left", label: "REPO OTOMATIS" },
+        { startFrame: 0, mode: "top-left", label: "LANGKAH 1" },
+        { startFrame: 126, mode: "top-left", label: "REPO OTOMATIS" },
         { startFrame: 336, mode: "full" },
       ],
       overlays: [
@@ -296,7 +297,7 @@ export const MAIN_VIDEO_TIMELINE: TimelineConfig = {
       objectPosition: "50% 24%",
       pipKeyframes: [
         { startFrame: 0, mode: "full" },
-        { startFrame: 108, mode: "circle-top-left", label: "TRIGGER" },
+        { startFrame: 108, mode: "top-left", label: "TRIGGER" },
       ],
       overlays: [
         {

@@ -124,7 +124,7 @@ const CornerBrackets: React.FC<{ progress: number }> = ({ progress }) => {
   );
 };
 
-// Satu instance video kontinu per klip -> audio & lip-sync tidak pernah putus saat morph ke PiP bulat
+// Satu instance video per klip menjaga audio dan gerak bibir tetap sinkron saat beralih ke PiP.
 const MorphingSpeakerVideo: React.FC<{ clip: ClipTimeline }> = ({ clip }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -137,9 +137,11 @@ const MorphingSpeakerVideo: React.FC<{ clip: ClipTimeline }> = ({ clip }) => {
   }
   const curr = clip.pipKeyframes[currIdx];
   const prev = clip.pipKeyframes[Math.max(0, currIdx - 1)];
+  const isPip = curr.mode !== "full";
+  const wasPip = prev.mode !== "full";
 
   const transition =
-    currIdx === 0 || curr.mode === prev.mode
+    currIdx === 0 || isPip === wasPip
       ? 1
       : spring({
           frame: frame - curr.startFrame,
@@ -147,13 +149,13 @@ const MorphingSpeakerVideo: React.FC<{ clip: ClipTimeline }> = ({ clip }) => {
           config: { damping: 18, stiffness: 170, mass: 0.9 },
         });
 
-  const rectFor = (mode: "full" | "circle-top-left") =>
-    mode === "full"
-      ? { left: 0, top: 0, width: 1080, height: 1920, radius: 0 }
-      : { left: 72, top: 160, width: 280, height: 280, radius: 140 };
+  const rectFor = (pip: boolean) =>
+    pip
+      ? { left: 72, top: 160, width: 280, height: 280, radius: 44 }
+      : { left: 0, top: 0, width: 1080, height: 1920, radius: 0 };
 
-  const fromR = rectFor(prev.mode);
-  const toR = rectFor(curr.mode);
+  const fromR = rectFor(wasPip);
+  const toR = rectFor(isPip);
 
   const left = interpolate(transition, [0, 1], [fromR.left, toR.left]);
   const top = interpolate(transition, [0, 1], [fromR.top, toR.top]);
@@ -161,21 +163,19 @@ const MorphingSpeakerVideo: React.FC<{ clip: ClipTimeline }> = ({ clip }) => {
   const height = interpolate(transition, [0, 1], [fromR.height, toR.height]);
   const radius = interpolate(transition, [0, 1], [fromR.radius, toR.radius]);
 
-  const isCircle = curr.mode === "circle-top-left";
-  const wasCircle = prev.mode === "circle-top-left";
   const borderWeight =
-    isCircle === wasCircle
-      ? isCircle
+    isPip === wasPip
+      ? isPip
         ? 1
         : 0
-      : interpolate(transition, [0, 1], [wasCircle ? 1 : 0, isCircle ? 1 : 0]);
+      : interpolate(transition, [0, 1], [wasPip ? 1 : 0, isPip ? 1 : 0]);
 
   const subtleZoom = interpolate(frame, [0, clip.durationInFrames], [1.0, 1.05], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
 
-  const labelPop = isCircle
+  const labelPop = isPip
     ? spring({
         frame: Math.max(0, frame - curr.startFrame - 2),
         fps,
@@ -194,7 +194,7 @@ const MorphingSpeakerVideo: React.FC<{ clip: ClipTimeline }> = ({ clip }) => {
           height,
           borderRadius: radius,
           overflow: "hidden",
-          zIndex: isCircle || borderWeight > 0.05 ? 22 : 2,
+          zIndex: isPip || borderWeight > 0.05 ? 22 : 2,
           border:
             borderWeight > 0.05
               ? `${Math.round(7 * borderWeight)}px solid ${PALETTE.ivory}`
@@ -213,10 +213,10 @@ const MorphingSpeakerVideo: React.FC<{ clip: ClipTimeline }> = ({ clip }) => {
             height: "100%",
             objectFit: "cover",
             objectPosition: clip.objectPosition,
-            transform: `scale(${isCircle ? 1.04 : subtleZoom})`,
+            transform: `scale(${isPip ? 1.04 : subtleZoom})`,
           }}
         />
-        {!isCircle ? (
+        {!isPip ? (
           <AbsoluteFill
             style={{
               background:
@@ -227,7 +227,7 @@ const MorphingSpeakerVideo: React.FC<{ clip: ClipTimeline }> = ({ clip }) => {
         ) : null}
       </div>
 
-      {isCircle && curr.label ? (
+      {isPip && curr.label ? (
         <div
           style={{
             position: "absolute",
