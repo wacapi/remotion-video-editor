@@ -1,3 +1,5 @@
+import { staticFile } from "remotion";
+
 export interface CaptionWord {
   text: string;
   startFrame: number;
@@ -83,8 +85,8 @@ export const FPS = 30;
 export const WIDTH = 1080;
 export const HEIGHT = 1920;
 
-const BASE_ASSET_URL = "https://assetmcp.wacapi.com";
-const SCREENSHOT_URL = `${BASE_ASSET_URL}/Screenshot_20261227_212923_Google.jpg`;
+const localFootage = (fileName: string) => staticFile(`footage/${fileName}`);
+const SCREENSHOT_URL = localFootage("Screenshot_20261227_212923_Google.jpg");
 
 function buildPhrase(
   id: string,
@@ -153,7 +155,7 @@ export const MAIN_VIDEO_TIMELINE: TimelineConfig = {
     {
       id: "clip-1-hook",
       fileName: "20261227_192338.mp4",
-      videoUrl: `${BASE_ASSET_URL}/20261227_192338.mp4`,
+      videoUrl: localFootage("20261227_192338.mp4"),
       startFrame: 0,
       durationInFrames: 438,
       objectPosition: "50% 24%",
@@ -201,7 +203,7 @@ export const MAIN_VIDEO_TIMELINE: TimelineConfig = {
     {
       id: "clip-2-tools",
       fileName: "20261227_192510.mp4",
-      videoUrl: `${BASE_ASSET_URL}/20261227_192510.mp4`,
+      videoUrl: localFootage("20261227_192510.mp4"),
       startFrame: 438,
       durationInFrames: 450,
       objectPosition: "50% 24%",
@@ -249,7 +251,7 @@ export const MAIN_VIDEO_TIMELINE: TimelineConfig = {
     {
       id: "clip-3-build",
       fileName: "20261227_211707.mp4",
-      videoUrl: `${BASE_ASSET_URL}/20261227_211707.mp4`,
+      videoUrl: localFootage("20261227_211707.mp4"),
       startFrame: 888,
       durationInFrames: 429,
       objectPosition: "50% 24%",
@@ -288,7 +290,7 @@ export const MAIN_VIDEO_TIMELINE: TimelineConfig = {
     {
       id: "clip-4-trigger",
       fileName: "20261227_211948.mp4",
-      videoUrl: `${BASE_ASSET_URL}/20261227_211948.mp4`,
+      videoUrl: localFootage("20261227_211948.mp4"),
       startFrame: 1317,
       durationInFrames: 339,
       objectPosition: "50% 24%",

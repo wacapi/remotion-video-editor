@@ -6,6 +6,7 @@ import {
   Sequence,
   interpolate,
   spring,
+  staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
@@ -20,6 +21,32 @@ import {
 const PALETTE = MAIN_VIDEO_TIMELINE.palette;
 const FONT_SANS = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 const FONT_MONO = 'ui-monospace, SFMono-Regular, Menlo, Monaco, monospace';
+
+const BRAND_LOGOS = {
+  "After Effects": "after-effects.svg",
+  Gemini: "gemini.png",
+  GitHub: "github.svg",
+  "GitHub Actions": "github-actions.png",
+  Remotion: "remotion.svg",
+};
+
+const BrandLogo: React.FC<{ name: keyof typeof BRAND_LOGOS; size: number }> = ({
+  name,
+  size,
+}) => (
+  <Img
+    src={staticFile(`footage/logos/${BRAND_LOGOS[name]}`)}
+    alt={name}
+    style={{
+      display: "block",
+      width: size,
+      height: size,
+      objectFit: "contain",
+      flexShrink: 0,
+      marginInline: "auto",
+    }}
+  />
+);
 
 const CutawayCanvas: React.FC<{ maroon?: boolean }> = ({ maroon = false }) => (
   <AbsoluteFill
@@ -404,7 +431,7 @@ const NoAfterEffectsVisual: React.FC<{ headline?: string; subLabel?: string }> =
           boxShadow: "0 28px 70px rgba(0,0,0,0.65)",
         }}
       >
-        <div style={{ fontSize: 156, fontWeight: 900, color: PALETTE.ivory }}>Ae</div>
+        <BrandLogo name="After Effects" size={232} />
         <svg width="390" height="390" viewBox="0 0 390 390" style={{ position: "absolute" }}>
           <line
             x1="44"
@@ -596,12 +623,7 @@ const GeminiMcpVisual: React.FC = () => {
             textAlign: "center",
           }}
         >
-          <svg width="92" height="92" viewBox="0 0 100 100">
-            <path
-              d="M50 8 C54 34, 66 46, 92 50 C66 54, 54 66, 50 92 C46 66, 34 54, 8 50 C34 46, 46 34, 50 8 Z"
-              fill={PALETTE.ivory}
-            />
-          </svg>
+          <BrandLogo name="Gemini" size={92} />
           <div style={{ color: PALETTE.ivory, fontSize: 40, fontWeight: 900, marginTop: 20 }}>
             Gemini
           </div>
@@ -630,19 +652,7 @@ const GeminiMcpVisual: React.FC = () => {
             textAlign: "center",
           }}
         >
-          <svg width="92" height="92" viewBox="0 0 100 100">
-            <rect
-              x="16"
-              y="16"
-              width="68"
-              height="68"
-              rx="18"
-              fill="none"
-              stroke={PALETTE.accent}
-              strokeWidth="9"
-            />
-            <circle cx="50" cy="50" r="16" fill={PALETTE.ivory} />
-          </svg>
+          <BrandLogo name="GitHub" size={92} />
           <div style={{ color: PALETTE.ivory, fontSize: 38, fontWeight: 900, marginTop: 20 }}>
             GitHub MCP
           </div>
@@ -689,7 +699,18 @@ const RemotionTimelineVisual: React.FC = () => {
       >
         02 / 03 • REACT VIDEO
       </div>
-      <div style={{ color: PALETTE.ivory, fontSize: 72, fontWeight: 900, marginBottom: 42 }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 24,
+          color: PALETTE.ivory,
+          fontSize: 72,
+          fontWeight: 900,
+          marginBottom: 42,
+        }}
+      >
+        <BrandLogo name="Remotion" size={72} />
         Remotion
       </div>
       <div
@@ -784,40 +805,35 @@ const GithubActionsVisual: React.FC = () => {
       >
         03 / 03 • CLOUD CI
       </div>
-      <svg width="280" height="280" viewBox="0 0 280 280">
-        <g transform={`translate(140 140) rotate(${done ? 0 : angle})`}>
-          {Array.from({ length: 8 }).map((_, i) => (
-            <rect
-              key={i}
-              x="-18"
-              y="-124"
-              width="36"
-              height="48"
-              rx="8"
-              fill={done ? PALETTE.accent : PALETTE.ivory}
-              transform={`rotate(${i * 45})`}
+      <div style={{ position: "relative", width: 280, height: 280 }}>
+        <svg width="280" height="280" viewBox="0 0 280 280">
+          <g transform={`translate(140 140) rotate(${done ? 0 : angle})`}>
+            {Array.from({ length: 8 }).map((_, i) => (
+              <rect
+                key={i}
+                x="-18"
+                y="-124"
+                width="36"
+                height="48"
+                rx="8"
+                fill={done ? PALETTE.accent : PALETTE.ivory}
+                transform={`rotate(${i * 45})`}
+              />
+            ))}
+            <circle
+              r="86"
+              fill={PALETTE.surface}
+              stroke={done ? PALETTE.accent : PALETTE.ivory}
+              strokeWidth="12"
             />
-          ))}
-          <circle
-            r="86"
-            fill={PALETTE.surface}
-            stroke={done ? PALETTE.accent : PALETTE.ivory}
-            strokeWidth="12"
-          />
-          {done ? (
-            <path
-              d="M-32 4 L-6 30 L38 -20"
-              fill="none"
-              stroke={PALETTE.ivory}
-              strokeWidth="14"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          ) : (
-            <circle r="22" fill={PALETTE.accent} />
-          )}
-        </g>
-      </svg>
+          </g>
+        </svg>
+        <div
+          style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}
+        >
+          <BrandLogo name="GitHub Actions" size={104} />
+        </div>
+      </div>
       <div
         style={{
           color: PALETTE.ivory,
@@ -934,7 +950,17 @@ const RepoMockupVisual: React.FC = () => {
             marginBottom: 28,
           }}
         >
-          <div style={{ color: PALETTE.ivory, fontSize: 38, fontWeight: 900 }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 18,
+              color: PALETTE.ivory,
+              fontSize: 38,
+              fontWeight: 900,
+            }}
+          >
+            <BrandLogo name="GitHub" size={44} />
             Remotion Repository
           </div>
           <div
